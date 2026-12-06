@@ -209,7 +209,7 @@ Or use the CLI gate: `python -m src.cli approve`.
 ```powershell
 python -m src.cli status   # readiness, no secrets printed
 python -m src.cli tools    # MCP tool list + JSON schemas
-python -m pytest -q        # 39 tests
+python -m pytest -q        # 40 tests
 ```
 
 ---
@@ -292,7 +292,7 @@ Run `python -m src.cli tools` to see the live schemas.
 
 ```powershell
 python -m pytest -q
-# 39 passed
+# 40 passed
 ```
 
 Coverage includes:
@@ -328,7 +328,7 @@ milestone 5/
 │   └── integrations/           Notion and Gmail adapters
 ├── data/                       reviews, stats, intelligence, audit log
 ├── outputs/                    pulse, explainer, payload, email, screenshots
-├── tests/                      39 tests
+├── tests/                      40 tests
 ├── sources.csv                 6 checkable source URLs
 ├── requirements.txt
 ├── requirements-dev.txt
