@@ -35,7 +35,15 @@ class MCPResult:
 
 def _server_params() -> StdioServerParameters:
     env = dict(os.environ)
-    env["PYTHONPATH"] = str(PROJECT_ROOT) + os.pathsep + env.get("PYTHONPATH", "")
+    paths: list[str] = [str(PROJECT_ROOT)]
+    for entry in sys.path:
+        if entry and entry not in paths:
+            paths.append(entry)
+    if existing := env.get("PYTHONPATH"):
+        for entry in existing.split(os.pathsep):
+            if entry and entry not in paths:
+                paths.append(entry)
+    env["PYTHONPATH"] = os.pathsep.join(paths)
     env.setdefault("PYTHONIOENCODING", "utf-8")
     return StdioServerParameters(
         command=sys.executable,

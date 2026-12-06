@@ -109,6 +109,18 @@ def test_api_index_serves_full_app_and_enforces_optional_passcode(monkeypatch, t
     assert ok_resp.status_code == 200
     assert "No actions were taken" in ok_resp.text
 
+
+def test_mcp_server_params_forwards_sys_path(monkeypatch) -> None:
+    import os
+    import sys
+
+    from src import mcp_client
+
+    fake_vendor = "/var/task/_vendor_site_packages"
+    monkeypatch.setattr(sys, "path", [fake_vendor, *sys.path])
+    params = mcp_client._server_params()
+    assert fake_vendor in params.env["PYTHONPATH"].split(os.pathsep)
+
 def test_passcode_fails_closed_on_serverless_without_env(monkeypatch) -> None:
     import app as main_app
 
