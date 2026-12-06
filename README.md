@@ -9,7 +9,7 @@ Turn 8–12 weeks of public Groww reviews into:
 
 Product: **Groww** ([groww.in](https://groww.in)).
 
-**Live demo (read-only):** <https://milestone5-henna-mu.vercel.app>  
+**Live app:** <https://milestone5-henna-mu.vercel.app> — same approval-gated workflow; operator passcode required before any write.  
 **Code:** <https://github.com/KoushikP1929/milestone5>
 
 ---
@@ -214,24 +214,38 @@ python -m pytest -q        # 35 tests
 
 ---
 
-## Hosted demo on Vercel
+## Hosted app on Vercel
 
-The public demo is a **read-only snapshot**: it renders the review screen, intelligence, pulse, explainer and audit log from files generated locally, but it cannot write to Notion, create Gmail drafts, spend Gemini quota or re-run analysis.
+The public deployment runs the **full workflow**, not a mock. It serves the same review screen and, after the operator enters the passcode, calls the two MCP tools against real Notion and Gmail.
 
 | Item | Value |
 |---|---|
 | URL | <https://milestone5-henna-mu.vercel.app> |
-| Entrypoint | `api/index.py` (FastAPI) |
-| Config | `vercel.json` bundles `templates/`, `outputs/` and `data/` into the function |
-| Write endpoints | `POST /approve` returns **403** with an explanation; `POST /run` is a no-op redirect |
+| Entrypoint | `api/index.py` imports `app:app`; Vercel runs it as a FastAPI function |
+| Function config | `vercel.json`: `maxDuration` 60; bundles `src/`, `app.py`, `templates/`, `outputs/`, `data/`, `sources.csv` |
+| Write access | Only with the correct `APPROVAL_PASSCODE`; a missing/wrong PIN returns **403 before any tool call** |
+| Persistence | Vercel's filesystem is read-only, so `src/paths.py` redirects writes to `/tmp/milestone5`. Hosted evidence/audit files are ephemeral; the canonical copies are committed in this repo. |
+| Email | `drafts.create` only; there is no send method |
 
-Redeploy after changing the generated artifacts:
+Set these in **Vercel → milestone5 → Settings → Environment Variables** for **Production + Preview**:
+
+| Name | Purpose |
+|---|---|
+| `GEMINI_API_KEY` | Generation / re-run |
+| `NOTION_TOKEN` | Notion append |
+| `NOTION_PAGE_ID` | Target page ID (`42e2ec76498680819340d9ab3f306582`) |
+| `GMAIL_TOKEN_JSON` | Full authorized-user JSON, including the refresh token |
+| `APPROVAL_PASSCODE` | Server-side gate for `/approve` and `/run` |
+
+Secret values are stored as encrypted/sensitive Vercel variables and are never committed. The passcode is shared with the operator out of band and is not in this README.
+
+Redeploy after changing code, env vars, or generated artifacts:
 
 ```powershell
 npx vercel deploy --prod --yes
 ```
 
-`vercel.json`, `api/` and `.vercelignore` are committed. `.vercel/` and `.env.local` are git-ignored. The demo reads no secrets from the environment, so no Notion/Gmail credential is ever sent to Vercel.
+`vercel.json`, `api/`, `src/` and `.vercelignore` are committed. `.vercel/`, `.env`, `.env.local` and `secrets/` are git-ignored.
 
 ---
 
@@ -343,4 +357,4 @@ milestone 5/
 - [x] Screenshots of review screen and rejection path
 - [x] Real approved run against Notion + Gmail — 38 Notion blocks, draft `r8715215194036297210`, nothing sent
 - [x] Public GitHub URL with secrets scrubbed — <https://github.com/KoushikP1929/milestone5>
-- [x] Hosted read-only demo — <https://milestone5-henna-mu.vercel.app>
+- [x] Hosted app on Vercel with passcode-gated approval — <https://milestone5-henna-mu.vercel.app>
