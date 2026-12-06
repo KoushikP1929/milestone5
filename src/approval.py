@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import mcp_client
-from .paths import AUDIT_LOG, OUTPUT_DIR
+from .paths import AUDIT_LOG, OUTPUT_DIR, resolve_read, resolve_write
 
 Caller = Callable[[str, dict[str, Any]], Any]
 
@@ -29,15 +29,15 @@ def _sha(payload: dict[str, Any]) -> str:
 
 
 def audit(event: str, **fields: Any) -> None:
-    AUDIT_LOG.parent.mkdir(parents=True, exist_ok=True)
+    target = resolve_write(AUDIT_LOG, seed_from_bundle=True)
     record = {"ts": _now(), "event": event, **fields}
-    with AUDIT_LOG.open("a", encoding="utf-8") as handle:
+    with target.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(record, ensure_ascii=False) + "\n")
 
 
 def load_email_defaults(payload: dict[str, Any]) -> tuple[str, str]:
-    subject_path = OUTPUT_DIR / "email_subject.txt"
-    body_path = OUTPUT_DIR / "email_body.md"
+    subject_path = resolve_read(OUTPUT_DIR / "email_subject.txt")
+    body_path = resolve_read(OUTPUT_DIR / "email_body.md")
     subject = subject_path.read_text(encoding="utf-8").strip() if subject_path.is_file() else ""
     body = body_path.read_text(encoding="utf-8") if body_path.is_file() else ""
     if not subject:

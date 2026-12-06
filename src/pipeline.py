@@ -16,7 +16,15 @@ from zoneinfo import ZoneInfo
 from .config import Settings, load_settings
 from .generators import build_explainer, build_pulse, email_body, email_subject
 from .intelligence import analyze
-from .paths import FEE_EXPLAINER, INGEST_STATS, INTELLIGENCE_JSON, OUTPUT_DIR, REVIEWS_CSV
+from .paths import (
+    FEE_EXPLAINER,
+    INGEST_STATS,
+    INTELLIGENCE_JSON,
+    OUTPUT_DIR,
+    REVIEWS_CSV,
+    resolve_read,
+    resolve_write,
+)
 from .sources import write_sources_csv
 
 DOC_PAYLOAD = OUTPUT_DIR / "doc_payload.json"
@@ -65,14 +73,20 @@ def build(
         "source_links": explainer["official_links"],
     }
 
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    INTELLIGENCE_JSON.write_text(json.dumps(intel, indent=2, ensure_ascii=False), encoding="utf-8")
-    (OUTPUT_DIR / "weekly_pulse.md").write_text(pulse["markdown"], encoding="utf-8")
-    (OUTPUT_DIR / "fee_explainer.md").write_text(explainer["markdown"], encoding="utf-8")
-    DOC_PAYLOAD.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
-    (OUTPUT_DIR / "email_subject.txt").write_text(subject + "\n", encoding="utf-8")
-    (OUTPUT_DIR / "email_body.md").write_text(body, encoding="utf-8")
-    write_sources_csv(last_checked=last_checked.isoformat())
+    intel_out = resolve_write(INTELLIGENCE_JSON)
+    pulse_out = resolve_write(OUTPUT_DIR / "weekly_pulse.md")
+    explainer_out = resolve_write(OUTPUT_DIR / "fee_explainer.md")
+    payload_out = resolve_write(DOC_PAYLOAD)
+    subject_out = resolve_write(OUTPUT_DIR / "email_subject.txt")
+    body_out = resolve_write(OUTPUT_DIR / "email_body.md")
+
+    intel_out.write_text(json.dumps(intel, indent=2, ensure_ascii=False), encoding="utf-8")
+    pulse_out.write_text(pulse["markdown"], encoding="utf-8")
+    explainer_out.write_text(explainer["markdown"], encoding="utf-8")
+    payload_out.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    subject_out.write_text(subject + "\n", encoding="utf-8")
+    body_out.write_text(body, encoding="utf-8")
+    sources_out = write_sources_csv(last_checked=last_checked.isoformat())
 
     return {
         "intelligence": intel,
@@ -81,18 +95,19 @@ def build(
         "email": {"subject": subject, "body": body},
         "payload": payload,
         "paths": {
-            "intelligence": str(INTELLIGENCE_JSON),
-            "pulse": str(OUTPUT_DIR / "weekly_pulse.md"),
-            "explainer": str(OUTPUT_DIR / "fee_explainer.md"),
-            "payload": str(DOC_PAYLOAD),
-            "sources": str(OUTPUT_DIR.parent / "sources.csv"),
+            "intelligence": str(intel_out),
+            "pulse": str(pulse_out),
+            "explainer": str(explainer_out),
+            "payload": str(payload_out),
+            "sources": str(sources_out),
         },
-        "doc_payload_path": str(DOC_PAYLOAD),
-        "pulse_path": str(FEE_EXPLAINER.parent / "weekly_pulse.md"),
+        "doc_payload_path": str(payload_out),
+        "pulse_path": str(pulse_out),
     }
 
 
 def load_payload(path: Path = DOC_PAYLOAD) -> dict[str, Any]:
-    if not path.is_file():
-        raise SystemExit(f"Missing {path}. Run `python -m src.cli run` first.")
-    return json.loads(path.read_text(encoding="utf-8"))
+    resolved = resolve_read(path)
+    if not resolved.is_file():
+        raise SystemExit(f"Missing {resolved}. Run `python -m src.cli run` first.")
+    return json.loads(resolved.read_text(encoding="utf-8"))

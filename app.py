@@ -7,6 +7,7 @@ The page is read-only until the operator submits the approval form. The
 
 from __future__ import annotations
 
+import hmac
 import json
 from pathlib import Path
 from typing import Any
@@ -18,7 +19,7 @@ from fastapi.templating import Jinja2Templates
 
 from src.approval import audit, run_actions
 from src.config import load_settings
-from src.paths import AUDIT_LOG, OUTPUT_DIR, PROJECT_ROOT
+from src.paths import AUDIT_LOG, OUTPUT_DIR, PROJECT_ROOT, resolve_read
 from src.pipeline import DOC_PAYLOAD, build
 
 TEMPLATES_DIR = PROJECT_ROOT / "templates"
@@ -29,7 +30,15 @@ _CACHE: dict[str, Any] = {}
 
 
 def _read(path: Path, default: str = "") -> str:
-    return path.read_text(encoding="utf-8") if path.is_file() else default
+    resolved = resolve_read(path)
+    return resolved.read_text(encoding="utf-8") if resolved.is_file() else default
+
+
+def _check_passcode(passcode: str) -> bool:
+    expected = load_settings().approval_passcode
+    if not expected:
+        return True
+    return hmac.compare_digest(passcode.strip(), expected)
 
 
 def readiness() -> dict[str, Any]:
@@ -40,7 +49,7 @@ def readiness() -> dict[str, Any]:
         "gmail": settings.gmail_ready,
         "notion_token": bool(settings.notion_token),
         "notion_page": bool(settings.notion_page_id),
-        "gmail_token_file": settings.gmail_token_file.is_file(),
+        "gmail_token_file": settings.gmail_ready,
     }
 
 
@@ -48,7 +57,7 @@ def view(force: bool = False) -> dict[str, Any]:
     if not force and _CACHE.get("view"):
         return _CACHE["view"]
 
-    if force or not DOC_PAYLOAD.is_file() or not (OUTPUT_DIR / "weekly_pulse.md").is_file():
+    if force or not resolve_read(DOC_PAYLOAD).is_file() or not resolve_read(OUTPUT_DIR / "weekly_pulse.md").is_file():
         result = build()
         payload = result["payload"]
         intel = result["intelligence"]
@@ -57,7 +66,7 @@ def view(force: bool = False) -> dict[str, Any]:
         subject = result["email"]["subject"]
         body = result["email"]["body"]
     else:
-        payload = json.loads(DOC_PAYLOAD.read_text(encoding="utf-8"))
+        payload = json.loads(_read(DOC_PAYLOAD, "{}"))
         intel = json.loads(_read(PROJECT_ROOT / "data" / "intelligence.json", "{}"))
         pulse = _read(OUTPUT_DIR / "weekly_pulse.md")
         explainer = _read(OUTPUT_DIR / "fee_explainer.md")
@@ -76,15 +85,18 @@ def view(force: bool = False) -> dict[str, Any]:
         "stats": stats,
         "readiness": readiness(),
         "audit": audit_tail(12),
+        "demo_mode": False,
+        "passcode_required": bool(load_settings().approval_passcode),
     }
     _CACHE["view"] = data
     return data
 
 
 def audit_tail(limit: int = 12) -> list[dict[str, Any]]:
-    if not AUDIT_LOG.is_file():
+    audit_path = resolve_read(AUDIT_LOG)
+    if not audit_path.is_file():
         return []
-    lines = AUDIT_LOG.read_text(encoding="utf-8").splitlines()[-limit:]
+    lines = audit_path.read_text(encoding="utf-8").splitlines()[-limit:]
     out: list[dict[str, Any]] = []
     for line in lines:
         try:
@@ -105,8 +117,15 @@ async def index(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(request, "index.html", data)
 
 
-@app.post("/run")
-async def run(force: bool = True) -> RedirectResponse:
+@app.post("/run", response_model=None)
+async def run(request: Request, force: bool = True, passcode: str = Form("")) -> HTMLResponse | RedirectResponse:
+    if not _check_passcode(passcode):
+        return templates.TemplateResponse(
+            request,
+            "error.html",
+            {"message": "Invalid or missing approval passcode."},
+            status_code=403,
+        )
     _CACHE.clear()
     await run_in_threadpool(view, force)
     return RedirectResponse(url="/", status_code=303)
@@ -117,7 +136,15 @@ async def approve(
     request: Request,
     approver: str = Form(...),
     decision: str = Form(...),
+    passcode: str = Form(""),
 ) -> HTMLResponse:
+    if not _check_passcode(passcode):
+        return templates.TemplateResponse(
+            request,
+            "error.html",
+            {"message": "Invalid or missing approval passcode. No MCP tools were called."},
+            status_code=403,
+        )
     data = await run_in_threadpool(view)
     payload = data["payload"]
     approved = decision.strip().lower() == "approve"
@@ -125,6 +152,7 @@ async def approve(
     result = await run_in_threadpool(
         run_actions, payload, approver=approver, approved=approved
     )
+    _CACHE.clear()
     return templates.TemplateResponse(
         request,
         "result.html",

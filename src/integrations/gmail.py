@@ -3,16 +3,19 @@
 from __future__ import annotations
 
 import base64
+import json
 from email.message import EmailMessage
 
+import requests
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
-from googleapiclient.discovery import build
-from googleapiclient.errors import HttpError
 
-from ..config import ConfigError, Settings
+from ..config import Settings
+from ..paths import resolve_read, resolve_write
 
 SCOPES = ["https://www.googleapis.com/auth/gmail.compose"]
+GMAIL_DRAFTS_URL = "https://gmail.googleapis.com/gmail/v1/users/me/drafts"
+TIMEOUT = 30
 
 
 class IntegrationError(RuntimeError):
@@ -22,9 +25,18 @@ class IntegrationError(RuntimeError):
 def load_credentials(settings: Settings) -> Credentials:
     token_path = settings.require_gmail()
     try:
-        creds = Credentials.from_authorized_user_file(str(token_path), SCOPES)
+        if settings.gmail_token_json:
+            cached = resolve_read(settings.gmail_token_file)
+            if cached != settings.gmail_token_file and cached.is_file():
+                creds = Credentials.from_authorized_user_file(str(cached), SCOPES)
+            else:
+                creds = Credentials.from_authorized_user_info(json.loads(settings.gmail_token_json), SCOPES)
+        else:
+            assert token_path is not None
+            creds = Credentials.from_authorized_user_file(str(token_path), SCOPES)
     except Exception as exc:  # noqa: BLE001 - malformed local token is operator-fixable
-        raise IntegrationError(f"Could not read {token_path.name}: {type(exc).__name__}") from exc
+        raise IntegrationError(f"Could not read Gmail token: {type(exc).__name__}") from exc
+
     if not creds.valid:
         if creds.expired and creds.refresh_token:
             try:
@@ -33,7 +45,11 @@ def load_credentials(settings: Settings) -> Credentials:
                 raise IntegrationError(
                     "Gmail token refresh failed. Re-run `python -m src.integrations.gmail_auth`."
                 ) from exc
-            token_path.write_text(creds.to_json(), encoding="utf-8")
+            try:
+                target = resolve_write(settings.gmail_token_file)
+                target.write_text(creds.to_json(), encoding="utf-8")
+            except OSError:
+                pass
         else:
             raise IntegrationError(
                 "Gmail token is not valid. Re-run `python -m src.integrations.gmail_auth`."
@@ -52,19 +68,24 @@ def build_raw_message(subject: str, body: str, to: str = "") -> str:
 
 def create_draft(settings: Settings, subject: str, body: str) -> dict[str, object]:
     creds = load_credentials(settings)
-    service = build("gmail", "v1", credentials=creds, cache_discovery=False)
     raw = build_raw_message(subject, body, settings.gmail_draft_to)
     try:
-        draft = (
-            service.users()
-            .drafts()
-            .create(userId="me", body={"message": {"raw": raw}})
-            .execute()
+        response = requests.post(
+            GMAIL_DRAFTS_URL,
+            headers={"Authorization": f"Bearer {creds.token}", "Content-Type": "application/json"},
+            json={"message": {"raw": raw}},
+            timeout=TIMEOUT,
         )
-    except HttpError as exc:
-        raise IntegrationError(f"Gmail rejected the draft (HTTP {exc.resp.status}).") from exc
-    except Exception as exc:  # noqa: BLE001
+    except requests.RequestException as exc:
         raise IntegrationError(f"Gmail draft failed: {type(exc).__name__}") from exc
+
+    if response.status_code >= 400:
+        raise IntegrationError(f"Gmail rejected the draft (HTTP {response.status_code}).")
+
+    try:
+        draft = response.json()
+    except ValueError as exc:
+        raise IntegrationError("Gmail returned a non-JSON response.") from exc
 
     return {
         "mode": "gmail",

@@ -135,6 +135,9 @@
   <form method="post" action="/approve">
     <div class="row">
       <input type="text" name="approver" placeholder="Your name (required)" required minlength="2">
+      {% if passcode_required %}
+      <input type="password" name="passcode" placeholder="Operator passcode" required style="max-width:200px">
+      {% endif %}
       <button class="approve" type="submit" name="decision" value="approve">Approve &amp; write to Notion + Gmail draft</button>
       <button class="reject" type="submit" name="decision" value="reject">Reject — do nothing</button>
     </div>
@@ -170,6 +173,9 @@
 
 {% if not demo_mode %}
 <form method="post" action="/run" class="section">
+  {% if passcode_required %}
+  <input type="password" name="passcode" placeholder="Operator passcode" required style="padding:8px 10px;border-radius:8px;border:1px solid var(--line);margin-right:8px;">
+  {% endif %}
   <button class="note" type="submit">Re-run analysis (calls Gemini again)</button>
   <span class="small muted">Reads <code>data/reviews.csv</code>, rewrites <code>outputs/</code>. Does not call MCP.</span>
 </form>

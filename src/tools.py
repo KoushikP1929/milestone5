@@ -18,7 +18,13 @@ from typing import Any
 from .config import Settings, load_settings
 from .generators import SUBJECT_PREFIX, word_count
 from .integrations import append_entry, create_draft
-from .paths import EMAIL_DRAFT_EML, EMAIL_DRAFT_MD, NOTES_DOC_JSON, NOTES_DOC_MD, OUTPUT_DIR
+from .paths import (
+    EMAIL_DRAFT_EML,
+    EMAIL_DRAFT_MD,
+    NOTES_DOC_JSON,
+    NOTES_DOC_MD,
+    resolve_write,
+)
 from .sources import ALLOWED_URLS
 
 MAX_PULSE_WORDS = 250
@@ -109,14 +115,15 @@ def append_to_notes_doc(
 
     result["written_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     evidence = {"payload": payload, "result": result}
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    NOTES_DOC_JSON.write_text(json.dumps(evidence, indent=2, ensure_ascii=False), encoding="utf-8")
-    NOTES_DOC_MD.write_text(_notes_markdown(payload, result), encoding="utf-8")
+    notes_json = resolve_write(NOTES_DOC_JSON)
+    notes_md = resolve_write(NOTES_DOC_MD)
+    notes_json.write_text(json.dumps(evidence, indent=2, ensure_ascii=False), encoding="utf-8")
+    notes_md.write_text(_notes_markdown(payload, result), encoding="utf-8")
     return {
         "ok": True,
         **result,
-        "evidence_json": str(NOTES_DOC_JSON),
-        "evidence_markdown": str(NOTES_DOC_MD),
+        "evidence_json": str(notes_json),
+        "evidence_markdown": str(notes_md),
         "approved_payload_sha": _sha(payload),
     }
 
@@ -151,9 +158,10 @@ def create_email_draft(subject: str, body: str) -> dict[str, Any]:
         return _fail(f"{type(exc).__name__}: {exc}")
 
     result["written_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    EMAIL_DRAFT_EML.write_text(_eml(subject.strip(), body, settings.gmail_draft_to), encoding="utf-8")
-    EMAIL_DRAFT_MD.write_text(
+    eml_path = resolve_write(EMAIL_DRAFT_EML)
+    md_path = resolve_write(EMAIL_DRAFT_MD)
+    eml_path.write_text(_eml(subject.strip(), body, settings.gmail_draft_to), encoding="utf-8")
+    md_path.write_text(
         f"# Email draft (not sent)\n\n"
         f"**Subject:** {subject.strip()}\n\n"
         f"**To:** {settings.gmail_draft_to or '(no recipient set)'}\n\n"
@@ -165,8 +173,8 @@ def create_email_draft(subject: str, body: str) -> dict[str, Any]:
     return {
         "ok": True,
         **result,
-        "evidence_eml": str(EMAIL_DRAFT_EML),
-        "evidence_markdown": str(EMAIL_DRAFT_MD),
+        "evidence_eml": str(eml_path),
+        "evidence_markdown": str(md_path),
     }
 
 

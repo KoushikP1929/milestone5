@@ -35,7 +35,9 @@ class Settings:
     notion_page_id: str
     gmail_credentials_file: Path
     gmail_token_file: Path
+    gmail_token_json: str
     gmail_draft_to: str
+    approval_passcode: str
     timezone: str
 
     @property
@@ -44,7 +46,7 @@ class Settings:
 
     @property
     def gmail_ready(self) -> bool:
-        return self.gmail_token_file.is_file()
+        return bool(self.gmail_token_json or self.gmail_token_file.is_file())
 
     def require_gemini(self) -> str:
         if not self.gemini_api_key:
@@ -58,11 +60,13 @@ class Settings:
             raise ConfigError("NOTION_PAGE_ID", "missing; paste the target page ID or URL")
         return self.notion_token, self.notion_page_id
 
-    def require_gmail(self) -> Path:
+    def require_gmail(self) -> Path | None:
+        if self.gmail_token_json:
+            return None
         if not self.gmail_token_file.is_file():
             raise ConfigError(
                 "GMAIL_TOKEN_FILE",
-                f"missing {self.gmail_token_file}; run `python -m src.integrations.gmail_auth`",
+                f"missing {self.gmail_token_file}; run `python -m src.integrations.gmail_auth` or set GMAIL_TOKEN_JSON",
             )
         return self.gmail_token_file
 
@@ -81,7 +85,9 @@ def load_settings() -> Settings:
         notion_page_id=(os.getenv("NOTION_PAGE_ID") or "").strip(),
         gmail_credentials_file=_path(os.getenv("GMAIL_CREDENTIALS_FILE"), "secrets/credentials.json"),
         gmail_token_file=_path(os.getenv("GMAIL_TOKEN_FILE"), "secrets/token.json"),
+        gmail_token_json=(os.getenv("GMAIL_TOKEN_JSON") or "").strip(),
         gmail_draft_to=(os.getenv("GMAIL_DRAFT_TO") or "").strip(),
+        approval_passcode=(os.getenv("APPROVAL_PASSCODE") or "").strip(),
         timezone=(os.getenv("APP_TIMEZONE") or "Asia/Kolkata").strip(),
     )
 

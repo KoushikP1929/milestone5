@@ -9,7 +9,7 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 
-from .paths import SOURCES_CSV
+from .paths import SOURCES_CSV, resolve_write
 
 # Facts are copied from the official Groww pricing page and Groww help pages.
 # Keep them as short, neutral statements: the explainer reuses only these.
@@ -83,8 +83,8 @@ SOURCE_BY_URL: dict[str, dict[str, str]] = {item["url"]: item for item in OFFICI
 
 
 def write_sources_csv(path: Path = SOURCES_CSV, last_checked: str = "") -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", newline="", encoding="utf-8") as handle:
+    target = resolve_write(path)
+    with target.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(
             handle,
             fieldnames=["id", "title", "kind", "url", "used_for", "last_checked", "status"],
@@ -92,4 +92,4 @@ def write_sources_csv(path: Path = SOURCES_CSV, last_checked: str = "") -> Path:
         writer.writeheader()
         for item in OFFICIAL_SOURCES:
             writer.writerow({**item, "last_checked": last_checked, "status": "verified"})
-    return path
+    return target
