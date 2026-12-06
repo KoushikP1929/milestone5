@@ -1,0 +1,31 @@
+{
+  "payload": {
+    "date": "2026-12-06",
+    "top_themes": [
+      "High brokerage and hidden charges",
+      "App performance and execution delays",
+      "Unresponsive and unhelpful customer service"
+    ],
+    "weekly_pulse": "# Groww — Weekly Product Pulse\n\n**Window:** 2026-09-13 → 2026-12-05 · 800 sampled reviews from 10,825 in 12 weeks.\n\n**Top themes**\n1. **High brokerage and hidden charges** — 277 reviews, 187 low-rated. Users report high brokerage, hidden costs, and unexpected DP deductions.\n2. **App performance and execution delays** — 82 reviews, 82 low-rated. Traders experience app slowness, crashes, and delayed order execution.\n3. **Unresponsive and unhelpful customer service** — 80 reviews, 77 low-rated. Customers face prolonged resolution times and unhelpful automated responses.\n\n**What users said**\n> \"Grow charges excessively high fees for F&O trading, including brokerage, platform charges, and other hidden costs.\" — 1★, 2026-11-09\n> \"this app is not working properly i had taken the stoploss at 185.27 but it had triggered at 186.13, how is it possible that means this app is not satisfied so many times I am facing this issue.\" — 1★, 2026-11-30\n> \"taking 25 minutes to join to agent even didn't pick call as well I fill the form for offline occupation change.\" — 1★, 2026-12-03\n\n**Key observation**\nCustomer dissatisfaction stems from high trading fees, execution delays during volatility, and unresponsive support agents.\n\n**3 product actions**\n1. Publish transparent fee schedules and itemize all deduction types clearly.\n2. Upgrade server capacity to maintain stable order execution during volatility.\n3. Reduce support wait times and improve live agent response availability.\n\n_Quotes are verbatim; themes come from five-aspect clustering._",
+    "identified_fee_issue": "Hidden charges and unexpected DP fees. Users express frustration over unlisted DP charges, high brokerage costs, and unexpected deductions that reduce realized profits.",
+    "explanation_bullets": [
+      "Equity brokerage is the lower of ₹20 or 0.1% of the executed order value, with a minimum of ₹5 per order.",
+      "Depository charges of ₹3.50 for male investors or ₹3.25 for female investors apply when shares are sold.",
+      "Groww adds a fee of ₹16.50 when the sale value is ₹100 or more, and waives this fee below ₹100.",
+      "DP charges apply per sell order, meaning selling the same stock in separate orders can incur the charge multiple times.",
+      "An 18% GST applies to brokerage, DP charges, exchange transaction charges, SEBI turnover charges, IPFT charges, delayed payment charges and auto square-off charges."
+    ],
+    "source_links": [
+      "https://groww.in/pricing",
+      "https://groww.in/help/payments/payments-charges/what-are-dp-charges-depository-participant-charges-1"
+    ]
+  },
+  "result": {
+    "mode": "notion",
+    "page_id": "42e2ec76-4986-8081-9340-d9ab3f306582",
+    "page_url": "https://www.notion.so/42e2ec76498680819340d9ab3f306582",
+    "blocks_written": 37,
+    "results": 37,
+    "written_at": "2026-12-06T16:50:47+00:00"
+  }
+}

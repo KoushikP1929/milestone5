@@ -3,6 +3,9 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .env
+.env.local
+.env.*.local
 secrets/
 data/raw/
 outputs/screenshots/*.tmp
+.vercel/

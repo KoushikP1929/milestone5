@@ -10,12 +10,25 @@
     </p>
   </div>
   <div class="badges">
+    {% if demo_mode %}
+    <span class="badge ok">Hosted demo</span>
+    <span class="badge">Read-only snapshot</span>
+    <span class="badge">MCP: stdio (local)</span>
+    {% else %}
     <span class="badge {{ 'ok' if readiness.gemini else 'bad' }}">Gemini {{ 'ready' if readiness.gemini else 'missing key' }}</span>
     <span class="badge {{ 'ok' if readiness.notion else 'bad' }}">Notion {{ 'ready' if readiness.notion else 'not configured' }}</span>
     <span class="badge {{ 'ok' if readiness.gmail else 'bad' }}">Gmail {{ 'ready' if readiness.gmail else 'OAuth pending' }}</span>
     <span class="badge">MCP: stdio</span>
+    {% endif %}
   </div>
 </header>
+
+{% if demo_mode %}
+<div class="warn section">
+  <strong>Hosted read-only demo.</strong> {{ demo_note }}
+  <span class="small">The real workflow runs locally: <code>python -m src.cli serve</code>.</span>
+</div>
+{% endif %}
 
 <div class="grid cols-4">
   <div class="card metric"><div class="n">{{ stats.recent_count|default(0) }}</div><div class="l">reviews in window</div></div>
@@ -94,7 +107,7 @@
   </div>
 </div>
 
-{% if not readiness.notion or not readiness.gmail %}
+{% if not demo_mode and (not readiness.notion or not readiness.gmail) %}
 <div class="warn section">
   <strong>Integrations not ready.</strong>
   {% if not readiness.notion %}Notion needs <code>NOTION_TOKEN</code> + <code>NOTION_PAGE_ID</code> in <code>.env</code>. {% endif %}
@@ -105,6 +118,16 @@
 
 <div class="gate section">
   <h2>Step 3 — Human approval gate</h2>
+  {% if demo_mode %}
+  <p>
+    This gate is shown for review only. Writing to Notion and creating the Gmail draft happen on your
+    machine with real credentials, after the same approval step.
+  </p>
+  <div class="warn">
+    <strong>Approve buttons disabled in the hosted demo.</strong>
+    Run <code>python -m src.cli serve</code> in the repository to use the real gate.
+  </div>
+  {% else %}
   <p>
     Approving runs the two MCP tools over stdio. Rejecting runs neither. The decision, approver and
     payload hash are appended to <code>data/audit_log.jsonl</code>.
@@ -116,6 +139,7 @@
       <button class="reject" type="submit" name="decision" value="reject">Reject — do nothing</button>
     </div>
   </form>
+  {% endif %}
 </div>
 
 <div class="card section">
@@ -144,8 +168,10 @@
   {% endif %}
 </div>
 
+{% if not demo_mode %}
 <form method="post" action="/run" class="section">
   <button class="note" type="submit">Re-run analysis (calls Gemini again)</button>
   <span class="small muted">Reads <code>data/reviews.csv</code>, rewrites <code>outputs/</code>. Does not call MCP.</span>
 </form>
+{% endif %}
 {% endblock %}

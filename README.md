@@ -9,13 +9,16 @@ Turn 8–12 weeks of public Groww reviews into:
 
 Product: **Groww** ([groww.in](https://groww.in)).
 
+**Live demo (read-only):** <https://milestone5-henna-mu.vercel.app>  
+**Code:** <https://github.com/KoushikP1929/milestone5>
+
 ---
 
 ## Deliverables map
 
 | Deliverable | Path |
 |---|---|
-| Prototype (this repo) | GitHub link provided with the submission |
+| Prototype | Code: <https://github.com/KoushikP1929/milestone5> · Hosted demo: <https://milestone5-henna-mu.vercel.app> |
 | Weekly pulse (Markdown) | `outputs/weekly_pulse.md` |
 | Weekly pulse (PDF / DOCX) | `outputs/weekly_pulse.pdf`, `outputs/weekly_pulse.docx` |
 | Fee explainer (Markdown / PDF / DOCX) | `outputs/fee_explainer.md`, `outputs/fee_explainer.pdf`, `outputs/fee_explainer.docx` |
@@ -211,6 +214,44 @@ python -m pytest -q        # 35 tests
 
 ---
 
+## Hosted demo on Vercel
+
+The public demo is a **read-only snapshot**: it renders the review screen, intelligence, pulse, explainer and audit log from files generated locally, but it cannot write to Notion, create Gmail drafts, spend Gemini quota or re-run analysis.
+
+| Item | Value |
+|---|---|
+| URL | <https://milestone5-henna-mu.vercel.app> |
+| Entrypoint | `api/index.py` (FastAPI) |
+| Config | `vercel.json` bundles `templates/`, `outputs/` and `data/` into the function |
+| Write endpoints | `POST /approve` returns **403** with an explanation; `POST /run` is a no-op redirect |
+
+Redeploy after changing the generated artifacts:
+
+```powershell
+npx vercel deploy --prod --yes
+```
+
+`vercel.json`, `api/` and `.vercelignore` are committed. `.vercel/` and `.env.local` are git-ignored. The demo reads no secrets from the environment, so no Notion/Gmail credential is ever sent to Vercel.
+
+---
+
+## Real approved run (completed)
+
+The approval gate was exercised with the real credentials on **2026-12-06 22:20 IST** (approver `koushik`):
+
+| Evidence | Value |
+|---|---|
+| Approval decision | `approved: true`, payload SHA `28accff2dff5be70` |
+| `append_to_notes_doc` | `ok: true`; 38 blocks verified on the Notion page, ending with both official links and `Last checked: 2026-12-06` |
+| `create_email_draft` | `ok: true`; Gmail draft id `r8715215194036297210`, subject verified, recipient blank |
+| Email sent | **No** — the adapter only calls `drafts.create` and has no send method |
+| Local copies | `outputs/notes_doc.json`, `outputs/notes_doc.md`, `outputs/email_draft.eml`, `outputs/email_draft.md` |
+| Audit trail | `data/audit_log.jsonl` (submitted → approved → both tool calls → finished) |
+
+A rejection run is also recorded: it produced `actions_blocked` with zero tool calls.
+
+---
+
 ## MCP tools
 
 The server (`src/mcp_server.py`) exposes exactly two tools:
@@ -300,5 +341,6 @@ milestone 5/
 - [x] 4–6 source URLs (`sources.csv`)
 - [x] Approval gate + audit log
 - [x] Screenshots of review screen and rejection path
-- [ ] Real approved run against Notion + Gmail — requires the credentials in `.env` / `secrets/`
-- [ ] Public GitHub URL with secrets scrubbed
+- [x] Real approved run against Notion + Gmail — 38 Notion blocks, draft `r8715215194036297210`, nothing sent
+- [x] Public GitHub URL with secrets scrubbed — <https://github.com/KoushikP1929/milestone5>
+- [x] Hosted read-only demo — <https://milestone5-henna-mu.vercel.app>
