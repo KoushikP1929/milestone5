@@ -1,0 +1,157 @@
+{
+  "generated_at": "2026-12-06T10:49:10+00:00",
+  "method": "deterministic 5-aspect clustering + Gemini labelling; quotes extracted verbatim from stored review text",
+  "review_count": 800,
+  "window": {
+    "weeks": 12,
+    "date_min": "2026-09-13",
+    "date_max": "2026-12-05",
+    "sampled": 800,
+    "recent_count": 10825
+  },
+  "themes": [
+    {
+      "id": "fees",
+      "label": "High brokerage and hidden charges",
+      "total": 277,
+      "negative": 187,
+      "positive": 90,
+      "share": 62.5,
+      "mean_rating": 2.45,
+      "summary": "Users frequently report high fees, hidden costs, and unexpected deductions during trading and withdrawals."
+    },
+    {
+      "id": "reliability",
+      "label": "App performance and execution delays",
+      "total": 82,
+      "negative": 82,
+      "positive": 0,
+      "share": 18.5,
+      "mean_rating": 1.33,
+      "summary": "Traders experience app slowness, server crashes, and delayed order execution during volatile market hours."
+    },
+    {
+      "id": "support",
+      "label": "Unresponsive and unhelpful customer service",
+      "total": 80,
+      "negative": 77,
+      "positive": 3,
+      "share": 18.1,
+      "mean_rating": 1.35,
+      "summary": "Customers complain about prolonged resolution times, unhelpful agents, and automated responses that fail to solve issues."
+    },
+    {
+      "id": "money_movement",
+      "label": "Delayed fund transfers and US investing",
+      "total": 60,
+      "negative": 58,
+      "positive": 2,
+      "share": 13.5,
+      "mean_rating": 1.35,
+      "summary": "Users highlight long processing times for deposits, withdrawals, and INR to USD currency conversions."
+    },
+    {
+      "id": "experience",
+      "label": "Clean interface with backend bugs",
+      "total": 82,
+      "negative": 58,
+      "positive": 24,
+      "share": 18.5,
+      "mean_rating": 2.6,
+      "summary": "While the UI is praised, users face persistent technical bugs, confusing charges, and limited dashboard features."
+    }
+  ],
+  "top_themes": [
+    {
+      "id": "fees",
+      "label": "High brokerage and hidden charges",
+      "total": 277,
+      "negative": 187,
+      "positive": 90,
+      "share": 62.5,
+      "mean_rating": 2.45,
+      "summary": "Users frequently report high fees, hidden costs, and unexpected deductions during trading and withdrawals."
+    },
+    {
+      "id": "reliability",
+      "label": "App performance and execution delays",
+      "total": 82,
+      "negative": 82,
+      "positive": 0,
+      "share": 18.5,
+      "mean_rating": 1.33,
+      "summary": "Traders experience app slowness, server crashes, and delayed order execution during volatile market hours."
+    },
+    {
+      "id": "support",
+      "label": "Unresponsive and unhelpful customer service",
+      "total": 80,
+      "negative": 77,
+      "positive": 3,
+      "share": 18.1,
+      "mean_rating": 1.35,
+      "summary": "Customers complain about prolonged resolution times, unhelpful agents, and automated responses that fail to solve issues."
+    }
+  ],
+  "top_theme_ids": [
+    "fees",
+    "reliability",
+    "support"
+  ],
+  "quotes": [
+    {
+      "theme_id": "fees",
+      "theme_label": "High brokerage and hidden charges",
+      "review_id": "e5a26b3d-b106-4ef9-96a9-09104f4c74fb",
+      "text": "Grow charges excessively high fees for F&O trading, including brokerage, platform charges, and other hidden costs.",
+      "rating": 1,
+      "date": "2026-11-09",
+      "platform": "google_play",
+      "source_url": "https://play.google.com/store/apps/details?id=com.nextbillion.groww"
+    },
+    {
+      "theme_id": "reliability",
+      "theme_label": "App performance and execution delays",
+      "review_id": "bf49c702-a734-4882-b979-3f9a9ee0254a",
+      "text": "this app is not working properly i had taken the stoploss at 185.27 but it had triggered at 186.13, how is it possible that means this app is not satisfied so many times I am facing this issue.",
+      "rating": 1,
+      "date": "2026-11-30",
+      "platform": "google_play",
+      "source_url": "https://play.google.com/store/apps/details?id=com.nextbillion.groww"
+    },
+    {
+      "theme_id": "support",
+      "theme_label": "Unresponsive and unhelpful customer service",
+      "review_id": "fd4f0f0c-3d69-4bf1-bb7f-fa8205ae40f9",
+      "text": "taking 25 minutes to join to agent even didn't pick call as well I fill the form for offline occupation change.",
+      "rating": 1,
+      "date": "2026-12-03",
+      "platform": "google_play",
+      "source_url": "https://play.google.com/store/apps/details?id=com.nextbillion.groww"
+    }
+  ],
+  "fee_issue": {
+    "label": "Hidden charges and unexpected DP fees",
+    "description": "Users express frustration over unlisted DP charges, high brokerage costs, and unexpected deductions that reduce realized profits.",
+    "theme_id": "fees",
+    "negative_count": 187,
+    "theme_total": 277,
+    "flagged_count": 290,
+    "keyword_counts": {
+      "charge": 213,
+      "brokerage": 87,
+      "interest": 21,
+      "hidden": 19,
+      "deducted": 18,
+      "amc": 8,
+      "dp_charge": 5,
+      "gst": 4,
+      "annual_maintenance": 3,
+      "settlement": 2,
+      "conversion": 2,
+      "penalty": 1
+    }
+  },
+  "llm_used": true,
+  "llm_error": null
+}

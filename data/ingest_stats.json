@@ -1,0 +1,41 @@
+{
+  "generated_at": "2026-12-06T10:30:02+00:00",
+  "window_weeks": 12,
+  "fetched_raw": 10825,
+  "recent_count": 10825,
+  "sampled_count": 800,
+  "date_min": "2026-09-13",
+  "date_max": "2026-12-05",
+  "platform_counts": {
+    "google_play": 10825
+  },
+  "rating_counts": {
+    "1": 1086,
+    "2": 152,
+    "3": 261,
+    "4": 882,
+    "5": 8444
+  },
+  "sampled_rating_counts": {
+    "1": 504,
+    "2": 73,
+    "3": 124,
+    "4": 26,
+    "5": 73
+  },
+  "fee_keyword_counts": {
+    "charge": 213,
+    "brokerage": 87,
+    "interest": 21,
+    "hidden": 19,
+    "deducted": 18,
+    "amc": 8,
+    "dp_charge": 5,
+    "gst": 4,
+    "annual_maintenance": 3,
+    "settlement": 2,
+    "conversion": 2,
+    "penalty": 1
+  },
+  "sampling_rule": "all fee-flagged + all 1-3 star + random 4-5 star fill; cap max_rows"
+}

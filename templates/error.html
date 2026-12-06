@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Run failed — Groww Review Pulse{% endblock %}
+{% block content %}
+<header class="top">
+  <div>
+    <h1>Could not build the review view</h1>
+    <p class="sub">The workflow stopped instead of showing a partial or invented result.</p>
+  </div>
+</header>
+<div class="errbox">{{ message }}</div>
+<div class="card section">
+  <h2>Fix checklist</h2>
+  <ul class="clean">
+    <li>Run <code>python -m src.ingest --weeks 12 --refresh</code> to create <code>data/reviews.csv</code>.</li>
+    <li>Confirm <code>GEMINI_API_KEY</code> is set in <code>.env</code> and the model ids are current.</li>
+    <li>Check that <code>data/ingest_stats.json</code> exists.</li>
+    <li>Then reload <a href="/">the review screen</a>.</li>
+  </ul>
+</div>
+{% endblock %}

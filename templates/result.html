@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Decision recorded — Groww Review Pulse{% endblock %}
+{% block content %}
+<header class="top">
+  <div>
+    <h1>Approval decision recorded</h1>
+    <p class="sub">Payload hash <code>{{ result.payload_sha }}</code> · approver {{ result.approver }}</p>
+  </div>
+  <div class="badges">
+    <span class="badge {{ 'ok' if result.approved else 'bad' }}">{{ 'APPROVED' if result.approved else 'REJECTED' }}</span>
+    <span class="badge">audit: data/audit_log.jsonl</span>
+  </div>
+</header>
+
+{% if not result.approved %}
+<div class="card">
+  <h2>No actions were taken</h2>
+  <p class="muted">The approval was rejected. Neither MCP tool was called, so no Notion block was appended and no Gmail draft was created.</p>
+</div>
+{% else %}
+<div class="grid cols-2 section">
+  {% for item in result.results %}
+  <div class="card">
+    <h2>{{ item.tool }}</h2>
+    {% if item.ok %}
+      <div class="okbox">Tool call succeeded.</div>
+      <div class="section">
+        {% for key, value in item.data.items() %}
+          {% if key not in ['results'] %}
+          <div class="kv"><span class="k">{{ key }}</span><span class="v small">{{ value }}</span></div>
+          {% endif %}
+        {% endfor %}
+      </div>
+      {% if item.data.page_url %}<p><a href="{{ item.data.page_url }}" target="_blank" rel="noreferrer">Open Notion page</a></p>{% endif %}
+      {% if item.data.draft_url %}<p><a href="{{ item.data.draft_url }}" target="_blank" rel="noreferrer">Open Gmail drafts</a></p>{% endif %}
+    {% else %}
+      <div class="errbox"><strong>Failed:</strong> {{ item.error }}</div>
+      <p class="small muted">The audit log records this failure. No success was fabricated.</p>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="card section">
+  <h2>Latest audit events</h2>
+  <table>
+    <thead><tr><th>When (UTC)</th><th>Event</th><th>Tool</th><th>Detail</th></tr></thead>
+    <tbody>
+      {% for item in audit %}
+      <tr>
+        <td class="small">{{ item.ts }}</td>
+        <td><code>{{ item.event }}</code></td>
+        <td class="small">{{ item.tool|default('—') }}</td>
+        <td class="small">
+          {% if item.approved is defined %}approved={{ item.approved }} by {{ item.approver }}{% endif %}
+          {% if item.ok is defined %}ok={{ item.ok }}{% endif %}
+          {% if item.error %}error={{ item.error }}{% endif %}
+          {% if item.reason %}{{ item.reason }}{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<p class="section"><a href="/">← Back to review screen</a></p>
+{% endblock %}

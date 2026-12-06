@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Groww Review Pulse{% endblock %}</title>
+  <style>
+    :root {
+      --bg: #f6f8f9;
+      --card: #ffffff;
+      --ink: #14201c;
+      --muted: #5b6b66;
+      --line: #dde6e2;
+      --green: #00a879;
+      --green-soft: #e6f7f1;
+      --red: #b42318;
+      --red-soft: #fef3f2;
+      --amber: #8a5a00;
+      --amber-soft: #fff8e6;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.5;
+    }
+    a { color: #007a58; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 20px 64px; }
+    header.top { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; justify-content: space-between; margin-bottom: 22px; }
+    h1 { margin: 0 0 4px; font-size: 26px; letter-spacing: -0.3px; }
+    h2 { margin: 0 0 12px; font-size: 18px; }
+    h3 { margin: 0 0 8px; font-size: 15px; }
+    p.sub { margin: 0; color: var(--muted); font-size: 14px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+    .badge { font-size: 12px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--muted); }
+    .badge.ok { background: var(--green-soft); border-color: #b7ead8; color: #006b4d; }
+    .badge.bad { background: var(--red-soft); border-color: #f5c6c2; color: var(--red); }
+    .grid { display: grid; gap: 16px; }
+    .cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    @media (max-width: 900px) { .cols-4, .cols-3, .cols-2 { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+    .metric .n { font-size: 28px; font-weight: 700; letter-spacing: -0.5px; }
+    .metric .l { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .section { margin-top: 16px; }
+    .theme { border-left: 4px solid var(--green); }
+    .theme .count { font-size: 13px; color: var(--muted); }
+    .theme .summary { margin: 8px 0 0; font-size: 14px; }
+    .quote { background: #fbfcfc; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 14px; }
+    .quote .meta { display: block; margin-top: 8px; color: var(--muted); font-size: 12px; }
+    pre.doc { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: var(--mono); font-size: 12.5px; line-height: 1.6; background: #fbfcfc; border: 1px solid var(--line); border-radius: 10px; padding: 14px; max-height: 520px; overflow: auto; }
+    .kv { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+    .kv:last-child { border-bottom: 0; }
+    .kv .k { color: var(--muted); }
+    .kv .v { text-align: right; font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+    code { font-family: var(--mono); font-size: 12px; background: #eef3f1; padding: 1px 5px; border-radius: 4px; }
+    .gate { border: 2px solid var(--green); border-radius: 16px; padding: 20px; background: linear-gradient(180deg, #f2fcf8, #ffffff); }
+    .gate h2 { margin-bottom: 4px; }
+    .gate p { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+    .gate .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    input[type=text] { padding: 10px 12px; border: 1px solid #cbd8d3; border-radius: 9px; font-size: 14px; min-width: 240px; }
+    button { padding: 10px 16px; border-radius: 9px; border: 1px solid transparent; font-size: 14px; font-weight: 600; cursor: pointer; }
+    button.approve { background: var(--green); color: #fff; }
+    button.reject { background: #fff; color: var(--red); border-color: #f0b8b4; }
+    button.note { background: #eef3f1; color: var(--ink); border-color: var(--line); }
+    .warn { background: var(--amber-soft); border: 1px solid #f2dcaa; color: var(--amber); border-radius: 10px; padding: 12px 14px; font-size: 13px; }
+    .okbox { background: var(--green-soft); border: 1px solid #b7ead8; color: #006b4d; border-radius: 10px; padding: 12px 14px; font-size: 13px; }
+    .errbox { background: var(--red-soft); border: 1px solid #f5c6c2; color: var(--red); border-radius: 10px; padding: 12px 14px; font-size: 13px; }
+    .muted { color: var(--muted); }
+    .small { font-size: 12px; }
+    ul.clean { margin: 0; padding-left: 20px; }
+    ul.clean li { margin: 5px 0; font-size: 14px; }
+    .footer { margin-top: 28px; color: var(--muted); font-size: 12px; }
+    .pill { display: inline-block; font-size: 11px; padding: 3px 8px; border-radius: 999px; background: #eef3f1; color: var(--muted); margin-left: 6px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    {% block content %}{% endblock %}
+    <div class="footer">
+      Groww Review Pulse · Milestone 5 · approval-gated MCP workflow · no email is ever sent by this app.
+    </div>
+  </div>
+</body>
+</html>
