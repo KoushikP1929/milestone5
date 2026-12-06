@@ -19,7 +19,7 @@ from fastapi.templating import Jinja2Templates
 
 from src.approval import audit, run_actions
 from src.config import load_settings
-from src.paths import AUDIT_LOG, OUTPUT_DIR, PROJECT_ROOT, resolve_read
+from src.paths import AUDIT_LOG, IS_SERVERLESS, OUTPUT_DIR, PROJECT_ROOT, resolve_read
 from src.pipeline import DOC_PAYLOAD, build
 
 TEMPLATES_DIR = PROJECT_ROOT / "templates"
@@ -37,7 +37,8 @@ def _read(path: Path, default: str = "") -> str:
 def _check_passcode(passcode: str) -> bool:
     expected = load_settings().approval_passcode
     if not expected:
-        return True
+        # Fail closed on serverless hosts: a missing env var must not open writes.
+        return not IS_SERVERLESS
     return hmac.compare_digest(passcode.strip(), expected)
 
 
@@ -86,7 +87,7 @@ def view(force: bool = False) -> dict[str, Any]:
         "readiness": readiness(),
         "audit": audit_tail(12),
         "demo_mode": False,
-        "passcode_required": bool(load_settings().approval_passcode),
+        "passcode_required": bool(load_settings().approval_passcode) or IS_SERVERLESS,
     }
     _CACHE["view"] = data
     return data
@@ -185,6 +186,21 @@ async def api_payload() -> JSONResponse:
 @app.get("/api/status")
 async def api_status() -> JSONResponse:
     return JSONResponse({"readiness": readiness(), "mcp_tools": ["append_to_notes_doc", "create_email_draft"]})
+
+
+@app.get("/api/mcp-tools")
+async def api_mcp_tools() -> JSONResponse:
+    """Non-writing health check: starts the MCP server and lists its tools."""
+    from src.mcp_client import list_tools_async
+
+    try:
+        tools = await list_tools_async(timeout=45)
+    except Exception as exc:  # noqa: BLE001 - report the transport failure, do not crash
+        return JSONResponse(
+            {"ok": False, "error": f"{type(exc).__name__}: {exc}"[:300]},
+            status_code=503,
+        )
+    return JSONResponse({"ok": True, "tools": tools})
 
 
 @app.get("/health")

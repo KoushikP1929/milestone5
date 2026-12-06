@@ -108,3 +108,15 @@ def test_api_index_serves_full_app_and_enforces_optional_passcode(monkeypatch, t
     )
     assert ok_resp.status_code == 200
     assert "No actions were taken" in ok_resp.text
+
+def test_passcode_fails_closed_on_serverless_without_env(monkeypatch) -> None:
+    import app as main_app
+
+    monkeypatch.setattr(
+        main_app, "load_settings", lambda: SimpleNamespace(approval_passcode="")
+    )
+    monkeypatch.setattr(main_app, "IS_SERVERLESS", True)
+    assert main_app._check_passcode("") is False
+
+    monkeypatch.setattr(main_app, "IS_SERVERLESS", False)
+    assert main_app._check_passcode("") is True

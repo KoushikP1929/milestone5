@@ -9,3 +9,4 @@ secrets/
 data/raw/
 outputs/screenshots/*.tmp
 .vercel/
+.uvicorn.pid

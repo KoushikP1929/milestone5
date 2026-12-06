@@ -18,7 +18,7 @@ Product: **Groww** ([groww.in](https://groww.in)).
 
 | Deliverable | Path |
 |---|---|
-| Prototype | Code: <https://github.com/KoushikP1929/milestone5> · Hosted demo: <https://milestone5-henna-mu.vercel.app> |
+| Prototype | Code: <https://github.com/KoushikP1929/milestone5> · Hosted app: <https://milestone5-henna-mu.vercel.app> |
 | Weekly pulse (Markdown) | `outputs/weekly_pulse.md` |
 | Weekly pulse (PDF / DOCX) | `outputs/weekly_pulse.pdf`, `outputs/weekly_pulse.docx` |
 | Fee explainer (Markdown / PDF / DOCX) | `outputs/fee_explainer.md`, `outputs/fee_explainer.pdf`, `outputs/fee_explainer.docx` |
@@ -209,7 +209,7 @@ Or use the CLI gate: `python -m src.cli approve`.
 ```powershell
 python -m src.cli status   # readiness, no secrets printed
 python -m src.cli tools    # MCP tool list + JSON schemas
-python -m pytest -q        # 35 tests
+python -m pytest -q        # 39 tests
 ```
 
 ---
@@ -223,9 +223,12 @@ The public deployment runs the **full workflow**, not a mock. It serves the same
 | URL | <https://milestone5-henna-mu.vercel.app> |
 | Entrypoint | `api/index.py` imports `app:app`; Vercel runs it as a FastAPI function |
 | Function config | `vercel.json`: `maxDuration` 60; bundles `src/`, `app.py`, `templates/`, `outputs/`, `data/`, `sources.csv` |
-| Write access | Only with the correct `APPROVAL_PASSCODE`; a missing/wrong PIN returns **403 before any tool call** |
+| Write access | Only with the correct `APPROVAL_PASSCODE`; a missing/wrong PIN returns **403 before any tool call**. If the env var is absent on a serverless host, the gate **fails closed** (no writes). |
 | Persistence | Vercel's filesystem is read-only, so `src/paths.py` redirects writes to `/tmp/milestone5`. Hosted evidence/audit files are ephemeral; the canonical copies are committed in this repo. |
 | Email | `drafts.create` only; there is no send method |
+| Health check | `GET /api/mcp-tools` starts the MCP stdio server and lists its two tools **without writing**; `GET /api/status` reports readiness |
+
+**Verified on the live deployment:** `/health`, `/api/status`, `/api/payload` and `/api/mcp-tools` all return 200; readiness is `gemini/notion/gmail = true`; the MCP server exposes `append_to_notes_doc` and `create_email_draft`; a wrong PIN returns 403 and a correct-PIN rejection returns 200 with *“No actions were taken”*.
 
 Set these in **Vercel → milestone5 → Settings → Environment Variables** for **Production + Preview**:
 
@@ -289,7 +292,7 @@ Run `python -m src.cli tools` to see the live schemas.
 
 ```powershell
 python -m pytest -q
-# 35 passed
+# 39 passed
 ```
 
 Coverage includes:
@@ -325,7 +328,7 @@ milestone 5/
 │   └── integrations/           Notion and Gmail adapters
 ├── data/                       reviews, stats, intelligence, audit log
 ├── outputs/                    pulse, explainer, payload, email, screenshots
-├── tests/                      35 tests
+├── tests/                      39 tests
 ├── sources.csv                 6 checkable source URLs
 ├── requirements.txt
 ├── requirements-dev.txt
