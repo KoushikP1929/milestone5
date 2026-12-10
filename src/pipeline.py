@@ -31,16 +31,18 @@ DOC_PAYLOAD = OUTPUT_DIR / "doc_payload.json"
 
 
 def load_reviews(path: Path = REVIEWS_CSV) -> list[dict[str, Any]]:
-    if not path.is_file():
-        raise SystemExit(f"Missing {path}. Run `python -m src.ingest --refresh` first.")
-    with path.open(encoding="utf-8") as handle:
+    resolved = resolve_read(path)
+    if not resolved.is_file():
+        raise SystemExit(f"Missing {resolved}. Run `python -m src.ingest --refresh` first.")
+    with resolved.open(encoding="utf-8") as handle:
         return list(csv.DictReader(handle))
 
 
 def load_stats(path: Path = INGEST_STATS) -> dict[str, Any]:
-    if not path.is_file():
-        raise SystemExit(f"Missing {path}. Run `python -m src.ingest --refresh` first.")
-    return json.loads(path.read_text(encoding="utf-8"))
+    resolved = resolve_read(path)
+    if not resolved.is_file():
+        raise SystemExit(f"Missing {resolved}. Run `python -m src.ingest --refresh` first.")
+    return json.loads(resolved.read_text(encoding="utf-8"))
 
 
 def build(
@@ -48,12 +50,14 @@ def build(
     *,
     use_llm: bool = True,
     reviews_path: Path = REVIEWS_CSV,
+    stats_path: Path = INGEST_STATS,
+    min_fee_evidence: int = 20,
 ) -> dict[str, Any]:
     settings = settings or load_settings()
     reviews = load_reviews(reviews_path)
-    stats = load_stats()
+    stats = load_stats(stats_path)
 
-    intel = analyze(reviews, stats, settings, use_llm=use_llm)
+    intel = analyze(reviews, stats, settings, use_llm=use_llm, min_fee_evidence=min_fee_evidence)
     last_checked = datetime.now(ZoneInfo(settings.timezone)).date()
 
     # The explainer first: the pulse prompt is allowed to mention the fee issue,

@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Overview — Groww Product Intelligence{% endblock %}
+{% block content %}
+<div style="margin-bottom:16px">
+  <h1>Overview</h1>
+  <p class="sub">Upload Groww App reviews, review AI insights, then approve before any Notion block or Gmail draft is created.</p>
+</div>
+
+<div class="grid cols-4">
+  <div class="card metric">
+    <div class="l">Reviews</div>
+    <div class="n">{{ "{:,}".format(stats.recent_count|default(0)|int) }}</div>
+    <div class="d">Window {{ intel.window.date_min }} → {{ intel.window.date_max }} ({{ stats.sampled_count|default(0) }} sampled)</div>
+  </div>
+  <div class="card metric">
+    <div class="l">Top themes</div>
+    <div class="n">{{ intel.top_themes|length }}</div>
+    <div class="d">
+      {% for t in intel.top_themes[:2] %}{{ t.label }}{% if not loop.last %} · {% endif %}{% endfor %}
+    </div>
+  </div>
+  <div class="card metric">
+    <div class="l">Fee issue</div>
+    <div class="n" style="font-size:22px;padding-top:4px">Identified</div>
+    <div class="d">{{ intel.fee_issue.label }}</div>
+  </div>
+  <div class="card metric">
+    <div class="l">Run status</div>
+    <div class="n" style="font-size:20px;padding-top:6px">{{ run_state.status }}</div>
+    <div class="d">Source: <code>{{ run_state.source }}</code></div>
+  </div>
+</div>
+
+<div class="card section" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
+  <div>
+    <strong>run_id</strong> · <code>{{ run_state.run_id }}</code>
+    <span class="pill">{{ run_state.source }}</span>
+    {% if run_state.uploaded_filename %}<span class="small muted">({{ run_state.uploaded_filename }})</span>{% endif %}
+  </div>
+  <form method="post" action="/reload-sample" style="margin:0">
+    <input type="hidden" name="next" value="/">
+    <button type="submit" class="note">Reload sample run</button>
+  </form>
+</div>
+
+<div class="grid cols-3 section">
+  <a href="/upload" class="card step-card">
+    <h3>1. Upload</h3>
+    <p class="sub">Validate CSV schema, scrub PII, and analyze reviews (or load bundled sample).</p>
+  </a>
+  <a href="/intelligence" class="card step-card">
+    <h3>2. Inspect</h3>
+    <p class="sub">Themes, verbatim quotes, fee confidence, and interactive Evidence Explorer.</p>
+  </a>
+  <a href="/approval" class="card step-card">
+    <h3>3. Approve</h3>
+    <p class="sub">Human gate — MCP Notion + Gmail draft only after explicit Approve.</p>
+  </a>
+</div>
+
+<div class="grid cols-2 section">
+  <div class="card">
+    <h2>Top 3 themes by negative evidence</h2>
+    {% for theme in intel.top_themes %}
+    <div class="kv">
+      <span class="k">{{ loop.index }}. {{ theme.label }}</span>
+      <span class="v">{{ theme.total }} reviews · {{ theme.negative }} low-rated</span>
+    </div>
+    {% endfor %}
+    <p class="small section" style="margin-bottom:0"><a href="/intelligence">Open Intelligence &amp; Evidence Explorer →</a></p>
+  </div>
+  <div class="card">
+    <h2>Generated deliverables</h2>
+    <div class="kv"><span class="k">Weekly Product Pulse</span><span class="v">{{ payload.weekly_pulse.split()|length }} / 250 words · <a href="/pulse">Edit</a></span></div>
+    <div class="kv"><span class="k">Fee Explainer</span><span class="v">{{ payload.explanation_bullets|length }} / 6 bullets · <a href="/fee-explainer">Edit</a></span></div>
+    <div class="kv"><span class="k">Official source links</span><span class="v">{{ payload.source_links|length }} allowlisted links</span></div>
+    <div class="kv"><span class="k">Last checked</span><span class="v"><code>{{ payload.date }}</code></span></div>
+    <p class="small section" style="margin-bottom:0"><a href="/approval">Go to Approval Centre →</a></p>
+  </div>
+</div>
+{% endblock %}

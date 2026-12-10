@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% block title %}Decision recorded — Groww Review Pulse{% endblock %}
+{% block title %}Decision recorded — Groww Product Intelligence{% endblock %}
 {% block content %}
-<header class="top">
+<header class="top" style="margin-bottom:16px">
   <div>
     <h1>Approval decision recorded</h1>
     <p class="sub">Payload hash <code>{{ result.payload_sha }}</code> · approver {{ result.approver }}</p>
@@ -64,5 +64,8 @@
   </table>
 </div>
 
-<p class="section"><a href="/">← Back to review screen</a></p>
+<p class="section">
+  <a href="/approval">← Back to Approval Centre</a> ·
+  <a href="/">Overview</a>
+</p>
 {% endblock %}

@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% block title %}Intelligence — Groww Product Intelligence{% endblock %}
+{% block content %}
+<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:16px">
+  <div>
+    <h1>Review Intelligence</h1>
+    <p class="sub">Themes, top 3, verbatim quotes, and fee confusion with Evidence Explorer.</p>
+  </div>
+  <div class="badges">
+    <span class="badge">{{ "{:,}".format(intel.review_count|default(0)|int) }} reviews analyzed</span>
+    <span class="badge">{{ intel.window.date_min }} → {{ intel.window.date_max }}</span>
+    <span class="badge ok">validation ok</span>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Themes <span class="pill">max 5 · click a theme to filter Evidence Explorer</span></h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Theme</th>
+        <th>Count</th>
+        <th>Share</th>
+        <th>Neg share</th>
+        <th>Mean ★</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for theme in intel.themes %}
+      <tr class="clickable-row {{ 'selected-row' if theme.id == selected_theme else '' }}" data-theme="{{ theme.id }}">
+        <td>
+          <button type="button" class="link-btn theme-filter-btn" data-theme="{{ theme.id }}">{{ theme.label }}</button>
+          {% if theme.id in intel.top_theme_ids %}<span class="pill top">top</span>{% endif %}
+          <div class="small muted">{{ theme.summary }}</div>
+        </td>
+        <td><strong>{{ theme.total }}</strong></td>
+        <td>{{ theme.share_all|default(theme.share) }}%</td>
+        <td>{{ theme.neg_share|default(((100 * theme.negative / theme.total)|round(1) if theme.total else 0)) }}%</td>
+        <td>{{ theme.mean_rating }}★</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="grid cols-2 section">
+  <div class="card">
+    <h2>Customer voice (verbatim)</h2>
+    <div class="grid" style="gap:10px">
+      {% for quote in intel.quotes %}
+      <div class="quote">
+        &ldquo;{{ quote.text }}&rdquo;
+        <span class="meta">
+          <code>{{ quote.review_id[:12] }}…</code> · {{ quote.rating }}★ · {{ quote.date }} · {{ quote.theme_label }}
+          {% if quote.source_url %}· <a href="{{ quote.source_url }}" target="_blank" rel="noreferrer">source</a>{% endif %}
+        </span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <h2 style="margin:0">Fee confusion</h2>
+      <span class="badge ok">identified</span>
+    </div>
+    <h3>{{ intel.fee_issue.label }}</h3>
+    <p class="sub" style="margin-bottom:12px">{{ intel.fee_issue.description }}</p>
+    <div class="kv"><span class="k">Supporting negative reviews</span><span class="v">{{ intel.fee_issue.negative_count }}</span></div>
+    <div class="kv"><span class="k">Fee-theme total</span><span class="v">{{ intel.fee_issue.theme_total }}</span></div>
+    <div class="kv"><span class="k">Fee-flagged reviews</span><span class="v">{{ intel.fee_issue.flagged_count }}</span></div>
+    <div class="kv">
+      <span class="k">Keyword evidence</span>
+      <span class="v small">{% for key, value in intel.fee_issue.keyword_counts.items() %}{{ key }} {{ value }}{% if not loop.last %} · {% endif %}{% endfor %}</span>
+    </div>
+  </div>
+</div>
+
+<div id="evidence-explorer" class="card section">
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px">
+    <div>
+      <h2 style="margin:0 0 2px">Evidence Explorer</h2>
+      <p class="sub">Click a theme above or pick one — lists supporting reviews for this run.</p>
+    </div>
+    <div class="badges">
+      <span class="badge">Source: <code>{{ run_state.source }}</code></span>
+      <span id="evidence-total-badge" class="badge">{{ evidence.total }} matching reviews</span>
+    </div>
+  </div>
+
+  <div class="row" style="margin-bottom:12px">
+    <select id="theme-select" aria-label="Filter by theme">
+      <option value="all" {{ 'selected' if selected_theme == 'all' else '' }}>All reviews</option>
+      {% for theme in intel.themes %}
+      <option value="{{ theme.id }}" {{ 'selected' if theme.id == selected_theme else '' }}>{{ theme.label }} ({{ theme.total }})</option>
+      {% endfor %}
+    </select>
+    <input id="evidence-search" type="text" placeholder="Search review text or ID..." style="min-width:240px">
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:140px">Review</th>
+        <th style="width:70px">Rating</th>
+        <th>Text</th>
+      </tr>
+    </thead>
+    <tbody id="evidence-tbody">
+      {% for item in evidence['items'] %}
+      <tr>
+        <td class="small"><code>{{ item.short_id }}</code><div class="muted">{{ item.review_date }}</div></td>
+        <td><strong>{{ item.rating }}★</strong></td>
+        <td>{{ item.text }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="row" style="margin-top:12px;justify-content:space-between">
+    <span id="evidence-showing" class="small muted">Showing {{ evidence['items']|length }} of {{ evidence.total }}</span>
+    <button id="evidence-more" type="button" class="note" {% if evidence['items']|length >= evidence.total %}style="display:none"{% endif %}>Load more</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  const select = document.getElementById('theme-select');
+  const search = document.getElementById('evidence-search');
+  const tbody = document.getElementById('evidence-tbody');
+  const totalBadge = document.getElementById('evidence-total-badge');
+  const showingEl = document.getElementById('evidence-showing');
+  const moreBtn = document.getElementById('evidence-more');
+  const rows = document.querySelectorAll('tr.clickable-row');
+
+  let currentOffset = {{ evidence['items']|length }};
+  let currentTotal = {{ evidence.total }};
+  let debounceTimer = null;
+
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  async function fetchEvidence(append) {
+    if (!append) currentOffset = 0;
+    const theme = select.value;
+    const q = search.value.trim();
+    const url = '/api/evidence?theme=' + encodeURIComponent(theme) + '&limit=40&offset=' + currentOffset + '&q=' + encodeURIComponent(q);
+    const res = await fetch(url);
+    const data = await res.json();
+    currentTotal = data.total;
+    if (!append) tbody.innerHTML = '';
+    for (const item of data.items) {
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td class="small"><code>' + escapeHtml(item.short_id) + '</code><div class="muted">' + escapeHtml(item.review_date) + '</div></td>' +
+        '<td><strong>' + escapeHtml(item.rating) + '★</strong></td>' +
+        '<td>' + escapeHtml(item.text) + '</td>';
+      tbody.appendChild(tr);
+    }
+    currentOffset += data.items.length;
+    totalBadge.textContent = currentTotal + ' matching reviews';
+    showingEl.textContent = 'Showing ' + tbody.children.length + ' of ' + currentTotal;
+    moreBtn.style.display = tbody.children.length < currentTotal ? 'inline-block' : 'none';
+    rows.forEach(r => r.classList.toggle('selected-row', r.dataset.theme === theme));
+  }
+
+  rows.forEach(r => {
+    r.addEventListener('click', () => {
+      select.value = r.dataset.theme;
+      fetchEvidence(false);
+      document.getElementById('evidence-explorer').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+
+  select.addEventListener('change', () => fetchEvidence(false));
+  search.addEventListener('input', () => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => fetchEvidence(false), 220);
+  });
+  moreBtn.addEventListener('click', () => fetchEvidence(true));
+})();
+</script>
+{% endblock %}

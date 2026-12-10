@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block title %}Fee Explainer — Groww Product Intelligence{% endblock %}
+{% block content %}
+<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:16px">
+  <div>
+    <h1>Fee Explainer</h1>
+    <p class="sub">≤{{ bullet_limit }} factual bullets, 2 official Groww links, last-checked date. Edit bullets before approval.</p>
+  </div>
+  <div class="badges">
+    <span class="badge">{{ intel.fee_issue.label }}</span>
+    <span class="badge">last checked {{ payload.date }}</span>
+    <span class="badge warn-pill">manual verification for live ₹/%</span>
+    <span id="bullet-count-badge" class="badge {{ 'ok' if explainer_ok else 'bad' }}">{{ bullets|length }} / {{ bullet_limit }} bullets</span>
+    <span id="explainer-valid-badge" class="badge {{ 'ok' if explainer_ok else 'bad' }}">{{ explainer_reason }}</span>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Facts-only bullets <span class="pill">3–{{ bullet_limit }} bullets · numbers grounded in Groww pricing</span></h2>
+  <div id="bullets-list"></div>
+
+  <div class="row" style="margin-top:12px;justify-content:space-between">
+    <div class="row">
+      <button id="add-bullet-btn" type="button" class="note">+ Add bullet</button>
+      <button id="save-bullets-btn" type="button" class="approve">Save bullets</button>
+      <form id="explainer-reset-form" method="post" action="/fee-explainer/reset" style="margin:0">
+        <button type="submit" class="note">Reset to generated</button>
+      </form>
+    </div>
+    <a href="/approval" class="btn approve">Go to Approval Centre →</a>
+  </div>
+  <div id="explainer-save-msg" class="small muted" style="margin-top:10px">
+    Saved locally for Approval Centre · <code>run_id {{ run_state.run_id }}</code>
+  </div>
+</div>
+
+<div class="card section">
+  <h2>Official source links</h2>
+  <ul class="clean">
+    {% for src in official_sources %}
+    <li><a href="{{ src.url }}" target="_blank" rel="noreferrer">{{ src.title }}</a> — <code>{{ src.url }}</code></li>
+    {% endfor %}
+  </ul>
+  <p class="small muted" style="margin-top:10px;margin-bottom:0">
+    Links are allowlisted from verified Groww pricing &amp; DP help pages — not edited in the UI.
+  </p>
+</div>
+
+<script>
+(function () {
+  const runId = {{ run_state.run_id | tojson }};
+  const storageKey = 'groww_bullets_' + runId;
+  const maxBullets = {{ bullet_limit }};
+  const initialBullets = {{ bullets | tojson }};
+  const factText = {{ fact_text | tojson }};
+
+  const listEl = document.getElementById('bullets-list');
+  const addBtn = document.getElementById('add-bullet-btn');
+  const saveBtn = document.getElementById('save-bullets-btn');
+  const countBadge = document.getElementById('bullet-count-badge');
+  const validBadge = document.getElementById('explainer-valid-badge');
+  const saveMsg = document.getElementById('explainer-save-msg');
+  const resetForm = document.getElementById('explainer-reset-form');
+
+  const ADVICE_RE = /\b(?:recommend|advice|advisable|guarantee|guaranteed|assured|you should|we suggest|consider buying|consider selling|sure profit|risk-free)\b/i;
+  const URL_RE = /https?:\/\/\S+/i;
+  const NUM_RE = /₹?\d+(?:\.\d+)?%?/g;
+  const factNums = new Set((factText.match(NUM_RE) || []).map(s => parseFloat(s.replace(/[₹%]/g, ''))));
+
+  let bullets = initialBullets.slice();
+  try {
+    const stored = JSON.parse(localStorage.getItem(storageKey) || 'null');
+    if (Array.isArray(stored) && stored.length) {
+      bullets = stored;
+    }
+  } catch (_) {}
+
+  function validateClient(list) {
+    const clean = list.map(b => b.trim()).filter(Boolean);
+    if (clean.length < 3 || clean.length > maxBullets) {
+      return [false, 'expected 3-' + maxBullets + ' bullets, got ' + clean.length];
+    }
+    for (const b of clean) {
+      const words = b.split(/\s+/).length;
+      if (words > 32) return [false, 'bullet exceeds 32 words (' + words + ')'];
+      if (ADVICE_RE.test(b)) return [false, 'advice language not allowed'];
+      if (URL_RE.test(b)) return [false, 'links are not allowed inside bullets'];
+      const nums = (b.match(NUM_RE) || []).map(s => parseFloat(s.replace(/[₹%]/g, '')));
+      for (const n of nums) {
+        if (!factNums.has(n)) return [false, 'ungrounded number (' + n + ')'];
+      }
+    }
+    return [true, 'validation ok'];
+  }
+
+  function updateValidation() {
+    const clean = bullets.map(b => b.trim()).filter(Boolean);
+    const [ok, reason] = validateClient(bullets);
+    countBadge.textContent = clean.length + ' / ' + maxBullets + ' bullets';
+    countBadge.className = 'badge ' + (clean.length >= 3 && clean.length <= maxBullets ? 'ok' : 'bad');
+    validBadge.textContent = reason;
+    validBadge.className = 'badge ' + (ok ? 'ok' : 'bad');
+    addBtn.disabled = bullets.length >= maxBullets;
+    saveBtn.disabled = !ok;
+    return [ok, clean];
+  }
+
+  function render() {
+    listEl.innerHTML = '';
+    bullets.forEach((text, idx) => {
+      const row = document.createElement('div');
+      row.className = 'bullet-row';
+      row.innerHTML =
+        '<span class="bullet-num">' + (idx + 1) + '.</span>' +
+        '<input type="text" class="bullet-input" aria-label="Bullet ' + (idx + 1) + '">' +
+        '<button type="button" class="reject" title="Remove bullet" aria-label="Remove bullet ' + (idx + 1) + '">✕</button>';
+      const input = row.querySelector('input');
+      input.value = text;
+      input.addEventListener('input', () => {
+        bullets[idx] = input.value;
+        const [ok, clean] = updateValidation();
+        if (ok) localStorage.setItem(storageKey, JSON.stringify(clean));
+        scheduleSave();
+      });
+      row.querySelector('button').addEventListener('click', () => {
+        bullets.splice(idx, 1);
+        render();
+        const [ok, clean] = updateValidation();
+        if (ok) localStorage.setItem(storageKey, JSON.stringify(clean));
+        scheduleSave();
+      });
+      listEl.appendChild(row);
+    });
+    updateValidation();
+  }
+
+  let timer = null;
+  function scheduleSave() {
+    clearTimeout(timer);
+    timer = setTimeout(saveToServer, 450);
+  }
+
+  async function saveToServer() {
+    const [ok, clean] = updateValidation();
+    if (!ok) return;
+    localStorage.setItem(storageKey, JSON.stringify(clean));
+    try {
+      const res = await fetch('/api/fee-explainer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bullets: clean }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        saveMsg.innerHTML = 'Saved ' + data.count + ' bullets for Approval Centre · <code>run_id ' + runId + '</code>';
+      } else {
+        saveMsg.innerHTML = '<span style="color:var(--red)">' + (data.error || 'Validation failed') + '</span>';
+      }
+    } catch (_) {
+      saveMsg.innerHTML = 'Saved in browser session · <code>run_id ' + runId + '</code>';
+    }
+  }
+
+  addBtn.addEventListener('click', () => {
+    if (bullets.length < maxBullets) {
+      bullets.push('');
+      render();
+    }
+  });
+  saveBtn.addEventListener('click', saveToServer);
+  resetForm.addEventListener('submit', () => {
+    localStorage.removeItem(storageKey);
+  });
+
+  render();
+})();
+</script>
+{% endblock %}

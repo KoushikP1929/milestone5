@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% block title %}Approval Centre — Groww Product Intelligence{% endblock %}
+{% block content %}
+<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:16px">
+  <div>
+    <h1>Approval Centre</h1>
+    <p class="sub">Review both reports before any document or email action is executed. MCP tools run only after you approve.</p>
+  </div>
+  <div class="badges">
+    <span class="badge ok">run {{ run_state.run_id[:12] }} · {{ 'Ready to publish' if run_state.status == 'PENDING_APPROVAL' else run_state.status }}</span>
+  </div>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <h2 style="margin:0">Product Pulse <span id="approval-pulse-words" class="pill">{{ payload.weekly_pulse.split()|length }} / 250 words</span></h2>
+      <a href="/pulse" class="small">Edit</a>
+    </div>
+    <pre id="approval-pulse-preview" class="doc">{{ pulse }}</pre>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <h2 style="margin:0">Fee Explainer <span id="approval-bullets-count" class="pill">{{ payload.explanation_bullets|length }} / 6 bullets</span></h2>
+      <a href="/fee-explainer" class="small">Edit</a>
+    </div>
+    <ul id="approval-bullets-preview" class="clean" style="margin-bottom:12px">
+      {% for bullet in payload.explanation_bullets %}
+      <li>{{ bullet }}</li>
+      {% endfor %}
+    </ul>
+    <div class="small muted" style="margin-bottom:6px"><strong>Official source links</strong></div>
+    <ul class="clean small">
+      {% for src in official_sources %}
+      <li><a href="{{ src.url }}" target="_blank" rel="noreferrer">{{ src.title }}</a></li>
+      {% endfor %}
+    </ul>
+    <div class="small muted" style="margin-top:10px">Last checked: <code>{{ payload.date }}</code></div>
+  </div>
+</div>
+
+<div class="card section">
+  <h2>Exact MCP payload (what approval will write)</h2>
+  <div class="grid cols-2">
+    <div>
+      <h3>append_to_notes_doc (Notion)</h3>
+      <div class="kv"><span class="k">date</span><span class="v"><code>{{ payload.date }}</code></span></div>
+      <div class="kv"><span class="k">top_themes</span><span class="v">{{ payload.top_themes|length }} labels</span></div>
+      <div class="kv"><span class="k">weekly_pulse</span><span id="payload-pulse-words" class="v">{{ payload.weekly_pulse.split()|length }} words</span></div>
+      <div class="kv"><span class="k">identified_fee_issue</span><span class="v">{{ payload.identified_fee_issue[:80] }}…</span></div>
+      <div class="kv"><span class="k">explanation_bullets</span><span id="payload-bullets-count" class="v">{{ payload.explanation_bullets|length }}</span></div>
+      <div class="kv"><span class="k">source_links</span><span class="v">{{ payload.source_links|length }} official links</span></div>
+    </div>
+    <div>
+      <h3>create_email_draft (Gmail)</h3>
+      <div class="kv"><span class="k">subject</span><span class="v small">{{ subject }}</span></div>
+      <div class="kv"><span class="k">body</span><span class="v">contains pulse + fee snippet</span></div>
+      <div class="kv"><span class="k">sent</span><span class="v" style="color:var(--red)">never</span></div>
+      <div class="kv"><span class="k">operation</span><span class="v">Gmail drafts.create only</span></div>
+    </div>
+  </div>
+</div>
+
+{% if not readiness.notion or not readiness.gmail %}
+<div class="warn section">
+  <strong>Integrations not ready.</strong>
+  {% if not readiness.notion %}Notion needs <code>NOTION_TOKEN</code> + <code>NOTION_PAGE_ID</code> in <code>.env</code>. {% endif %}
+  {% if not readiness.gmail %}Gmail needs <code>secrets/credentials.json</code> then <code>python -m src.integrations.gmail_auth</code>. {% endif %}
+  You can still approve and see the exact error the MCP tool returns; the gate will not fake success.
+</div>
+{% endif %}
+
+<div class="gate section">
+  <h2>Human approval gate</h2>
+  <p>
+    Approve calls MCP stdio tools <code>append_to_notes_doc</code> and <code>create_email_draft</code>. Reject never calls MCP.
+  </p>
+
+  <form id="approval-form" method="post" action="/approve">
+    <input type="hidden" id="weekly-pulse-override" name="weekly_pulse_override" value="">
+    <input type="hidden" id="bullets-override" name="explanation_bullets_override" value="">
+
+    <div id="inline-edit-drawer" class="card" style="display:none;margin-bottom:14px;background:#fff">
+      <h3>Quick inline edit before approval</h3>
+      <label class="small muted" for="inline-pulse-text"><strong>Weekly Product Pulse (≤250 words)</strong></label>
+      <textarea id="inline-pulse-text" class="editor" style="min-height:180px;margin:6px 0 12px">{{ pulse }}</textarea>
+      <label class="small muted" for="inline-bullets-text"><strong>Fee Explainer bullets (one per line, 3–6 bullets)</strong></label>
+      <textarea id="inline-bullets-text" class="editor" style="min-height:130px;margin:6px 0 4px">{% for b in payload.explanation_bullets %}{{ b }}
+{% endfor %}</textarea>
+    </div>
+
+    <div class="row">
+      <input type="text" name="approver" placeholder="Your name (required)" required minlength="2">
+      {% if passcode_required %}
+      <input type="password" name="passcode" placeholder="Operator passcode" required style="max-width:200px">
+      {% endif %}
+      <button class="approve" type="submit" name="decision" value="approve">Approve &amp; write to Notion + Gmail draft</button>
+      <button id="edit-approve-btn" class="note" type="button">Edit &amp; Approve</button>
+      <button class="reject" type="submit" name="decision" value="reject">Reject — do nothing</button>
+    </div>
+  </form>
+</div>
+
+<div class="card section">
+  <h2>Approval audit log <span class="pill">latest {{ audit|length }}</span></h2>
+  {% if audit %}
+  <table>
+    <thead><tr><th>When (UTC)</th><th>Event</th><th>Detail</th></tr></thead>
+    <tbody>
+      {% for item in audit %}
+      <tr>
+        <td class="small">{{ item.ts }}</td>
+        <td><code>{{ item.event }}</code></td>
+        <td class="small">
+          {% if item.tool %}{{ item.tool }} · {% endif %}
+          {% if item.ok is defined %}ok={{ item.ok }}{% endif %}
+          {% if item.approved is defined %}approved={{ item.approved }} by {{ item.approver }}{% endif %}
+          {% if item.reason %}{{ item.reason }}{% endif %}
+          {% if item.error %}error={{ item.error }}{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No decisions yet. This is expected on the first run.</p>
+  {% endif %}
+</div>
+
+<form method="post" action="/run" class="section">
+  <input type="hidden" name="next" value="/approval">
+  {% if passcode_required %}
+  <input type="password" name="passcode" placeholder="Operator passcode" required style="padding:8px 10px;border-radius:8px;border:1px solid var(--line);margin-right:8px;">
+  {% endif %}
+  <button class="note" type="submit">Re-run analysis (calls Gemini again)</button>
+  <span class="small muted">Reads active <code>reviews.csv</code>, rewrites <code>outputs/</code>. Does not call MCP.</span>
+</form>
+
+<script>
+(function () {
+  const runId = {{ run_state.run_id | tojson }};
+  const pulseKey = 'groww_pulse_' + runId;
+  const bulletsKey = 'groww_bullets_' + runId;
+
+  const pulsePreview = document.getElementById('approval-pulse-preview');
+  const pulseWordsEl = document.getElementById('approval-pulse-words');
+  const payloadPulseWords = document.getElementById('payload-pulse-words');
+  const bulletsPreview = document.getElementById('approval-bullets-preview');
+  const bulletsCountEl = document.getElementById('approval-bullets-count');
+  const payloadBulletsCount = document.getElementById('payload-bullets-count');
+
+  const pulseHidden = document.getElementById('weekly-pulse-override');
+  const bulletsHidden = document.getElementById('bullets-override');
+  const drawer = document.getElementById('inline-edit-drawer');
+  const editBtn = document.getElementById('edit-approve-btn');
+  const inlinePulse = document.getElementById('inline-pulse-text');
+  const inlineBullets = document.getElementById('inline-bullets-text');
+  const form = document.getElementById('approval-form');
+
+  const storedPulse = localStorage.getItem(pulseKey);
+  if (storedPulse && storedPulse.trim()) {
+    pulsePreview.textContent = storedPulse;
+    inlinePulse.value = storedPulse;
+    pulseHidden.value = storedPulse;
+    const wc = storedPulse.trim().split(/\s+/).length;
+    pulseWordsEl.textContent = wc + ' / 250 words';
+    payloadPulseWords.textContent = wc + ' words';
+  }
+
+  try {
+    const storedBullets = JSON.parse(localStorage.getItem(bulletsKey) || 'null');
+    if (Array.isArray(storedBullets) && storedBullets.length) {
+      bulletsPreview.innerHTML = '';
+      storedBullets.forEach(b => {
+        const li = document.createElement('li');
+        li.textContent = b;
+        bulletsPreview.appendChild(li);
+      });
+      inlineBullets.value = storedBullets.join('\n');
+      bulletsHidden.value = JSON.stringify(storedBullets);
+      bulletsCountEl.textContent = storedBullets.length + ' / 6 bullets';
+      payloadBulletsCount.textContent = String(storedBullets.length);
+    }
+  } catch (_) {}
+
+  editBtn.addEventListener('click', () => {
+    const open = drawer.style.display === 'none';
+    drawer.style.display = open ? 'block' : 'none';
+    editBtn.textContent = open ? 'Hide inline editor' : 'Edit & Approve';
+  });
+
+  form.addEventListener('submit', () => {
+    if (drawer.style.display !== 'none') {
+      pulseHidden.value = inlinePulse.value;
+      const lines = inlineBullets.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      bulletsHidden.value = JSON.stringify(lines);
+    }
+  });
+})();
+</script>
+{% endblock %}

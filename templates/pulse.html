@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Product Pulse — Groww Product Intelligence{% endblock %}
+{% block content %}
+<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:16px">
+  <div>
+    <h1>Product Pulse</h1>
+    <p class="sub">Internal weekly note (≤{{ pulse_limit }} words). Edits are kept in this browser session and synced for Approval.</p>
+  </div>
+  <div class="badges">
+    <span id="pulse-word-badge" class="badge {{ 'ok' if pulse_ok else 'bad' }}">{{ pulse_words }} / {{ pulse_limit }} words</span>
+    <span id="pulse-valid-badge" class="badge {{ 'ok' if pulse_ok else 'bad' }}">{{ pulse_reason }}</span>
+  </div>
+</div>
+
+<div class="card">
+  <textarea id="pulse-editor" class="editor" aria-label="Weekly Product Pulse">{{ pulse }}</textarea>
+
+  <div class="row" style="margin-top:12px;justify-content:space-between">
+    <div class="row">
+      <button id="pulse-save-btn" type="button" class="approve">Save draft</button>
+      <button id="pulse-copy-btn" type="button" class="note">Copy Markdown</button>
+      <form id="pulse-reset-form" method="post" action="/pulse/reset" style="margin:0">
+        <button type="submit" class="note">Reset to generated</button>
+      </form>
+    </div>
+    <div class="row">
+      <a href="/fee-explainer" class="btn note">Next: Fee Explainer →</a>
+      <a href="/approval" class="btn approve">Go to Approval Centre →</a>
+    </div>
+  </div>
+
+  <div id="pulse-save-msg" class="small muted" style="margin-top:10px">
+    Saved locally for Approval Centre · <code>run_id {{ run_state.run_id }}</code>
+  </div>
+</div>
+
+<script>
+(function () {
+  const runId = {{ run_state.run_id | tojson }};
+  const storageKey = 'groww_pulse_' + runId;
+  const limit = {{ pulse_limit }};
+  const editor = document.getElementById('pulse-editor');
+  const wordBadge = document.getElementById('pulse-word-badge');
+  const validBadge = document.getElementById('pulse-valid-badge');
+  const saveBtn = document.getElementById('pulse-save-btn');
+  const copyBtn = document.getElementById('pulse-copy-btn');
+  const saveMsg = document.getElementById('pulse-save-msg');
+  const resetForm = document.getElementById('pulse-reset-form');
+
+  const stored = localStorage.getItem(storageKey);
+  if (stored && stored.trim() && stored !== editor.value) {
+    editor.value = stored;
+  }
+
+  function countWords(text) {
+    const trimmed = text.trim();
+    return trimmed ? trimmed.split(/\s+/).length : 0;
+  }
+
+  function updateUI() {
+    const words = countWords(editor.value);
+    const ok = words >= 1 && words <= limit;
+    wordBadge.textContent = words + ' / ' + limit + ' words';
+    wordBadge.className = 'badge ' + (ok ? 'ok' : 'bad');
+    validBadge.textContent = words === 0 ? 'pulse cannot be empty' : (words > limit ? 'exceeds ' + limit + ' word limit' : 'validation ok');
+    validBadge.className = 'badge ' + (ok ? 'ok' : 'bad');
+    saveBtn.disabled = !ok;
+    return ok;
+  }
+
+  async function saveToServer() {
+    if (!updateUI()) return;
+    localStorage.setItem(storageKey, editor.value);
+    try {
+      const res = await fetch('/api/pulse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ weekly_pulse: editor.value }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        saveMsg.innerHTML = 'Saved for Approval Centre (' + data.words + ' words) · <code>run_id ' + runId + '</code>';
+      } else {
+        saveMsg.innerHTML = '<span style="color:var(--red)">' + (data.error || 'Validation failed') + '</span>';
+      }
+    } catch (_) {
+      saveMsg.innerHTML = 'Saved in browser session · <code>run_id ' + runId + '</code>';
+    }
+  }
+
+  let timer = null;
+  editor.addEventListener('input', () => {
+    if (updateUI()) {
+      localStorage.setItem(storageKey, editor.value);
+    }
+    clearTimeout(timer);
+    timer = setTimeout(saveToServer, 450);
+  });
+
+  saveBtn.addEventListener('click', saveToServer);
+  copyBtn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(editor.value);
+      copyBtn.textContent = 'Copied';
+      setTimeout(() => { copyBtn.textContent = 'Copy Markdown'; }, 1500);
+    } catch (_) {}
+  });
+  resetForm.addEventListener('submit', () => {
+    localStorage.removeItem(storageKey);
+  });
+
+  updateUI();
+})();
+</script>
+{% endblock %}

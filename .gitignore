@@ -7,6 +7,8 @@ __pycache__/
 .env.*.local
 secrets/
 data/raw/
+data/.sample_backup/
+data/state.json
 outputs/screenshots/*.tmp
 .vercel/
 .uvicorn.pid

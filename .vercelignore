@@ -5,6 +5,8 @@
 .env.*
 secrets/
 data/raw/
+data/.sample_backup/
+data/state.json
 data/reviews_full.csv
 data/reviews_sample.csv
 outputs/screenshots/

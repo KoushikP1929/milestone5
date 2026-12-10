@@ -103,8 +103,9 @@ def cluster_reviews(reviews: Iterable[dict[str, Any]]) -> dict[str, list[dict[st
     return clusters
 
 
-def _theme_stats(clusters: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
-    total_reviews = len({row["review_id"] for rows in clusters.values() for row in rows}) or 1
+def _theme_stats(clusters: dict[str, list[dict[str, Any]]], review_count: int | None = None) -> list[dict[str, Any]]:
+    total_tagged = len({row["review_id"] for rows in clusters.values() for row in rows}) or 1
+    total_all = review_count or total_tagged
     stats: list[dict[str, Any]] = []
     for item in THEME_DEFS:
         rows = clusters[item["id"]]
@@ -117,7 +118,9 @@ def _theme_stats(clusters: dict[str, list[dict[str, Any]]]) -> list[dict[str, An
                 "total": len(rows),
                 "negative": negative,
                 "positive": positive,
-                "share": round(100 * len(rows) / total_reviews, 1),
+                "share": round(100 * len(rows) / total_tagged, 1),
+                "share_all": round(100 * len(rows) / total_all, 1),
+                "neg_share": round(100 * negative / len(rows), 1) if rows else 0.0,
                 "mean_rating": round(sum(int(r["rating"]) for r in rows) / len(rows), 2) if rows else 0.0,
             }
         )
@@ -311,9 +314,10 @@ def analyze(
     settings: Settings | None = None,
     *,
     use_llm: bool = True,
+    min_fee_evidence: int = MIN_FEE_EVIDENCE,
 ) -> dict[str, Any]:
     clusters = cluster_reviews(reviews)
-    theme_stats = _theme_stats(clusters)
+    theme_stats = _theme_stats(clusters, review_count=len(reviews))
     ranked = rank_themes(theme_stats)
     top_ids = [item["id"] for item in ranked]
 
@@ -336,10 +340,10 @@ def analyze(
     fee_terms = Counter(
         flag for row in fee_flag_rows for flag in str(row.get("fee_flags", "")).split(",") if flag
     )
-    if fee_negative < MIN_FEE_EVIDENCE:
+    if fee_negative < min_fee_evidence:
         raise RuntimeError(
             f"Fee signal too weak to report: only {fee_negative} negative fee-theme reviews "
-            f"(minimum {MIN_FEE_EVIDENCE}). Refusing to invent a fee issue."
+            f"(minimum {min_fee_evidence}). Refusing to invent a fee issue."
         )
 
     fee_payload = payload.get("fee_issue") if isinstance(payload.get("fee_issue"), dict) else {}
@@ -369,8 +373,8 @@ def analyze(
                 "text": text,
                 "rating": int(row["rating"]),
                 "date": row["review_date"],
-                "platform": row["platform"],
-                "source_url": row["source_url"],
+                "platform": row.get("platform") or "csv",
+                "source_url": row.get("source_url") or "",
             }
         )
         if len(quotes) == 3:

@@ -93,8 +93,12 @@ def test_api_index_serves_full_app_and_enforces_optional_passcode(monkeypatch, t
 
     home_resp = client.get("/")
     assert home_resp.status_code == 200
-    assert "Approve &amp; write to Notion + Gmail draft" in home_resp.text
-    assert 'name="passcode"' in home_resp.text
+    assert "Reload sample run" in home_resp.text
+
+    approval_resp = client.get("/approval")
+    assert approval_resp.status_code == 200
+    assert "Approve &amp; write to Notion + Gmail draft" in approval_resp.text
+    assert 'name="passcode"' in approval_resp.text
 
     bad_resp = client.post(
         "/approve",

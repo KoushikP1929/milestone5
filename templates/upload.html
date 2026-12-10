@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Upload Reviews — Groww Product Intelligence{% endblock %}
+{% block content %}
+<div style="margin-bottom:16px">
+  <h1>Upload Reviews</h1>
+  <p class="sub">Public Groww App reviews CSV (last 8–12 weeks). Validates schema, scrubs PII, clusters 5 themes, and prepares the Pulse + Fee Explainer.</p>
+</div>
+
+{% if upload_error %}
+<div class="errbox section" style="margin-bottom:16px">
+  <strong>Upload validation failed:</strong> {{ upload_error }}
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>CSV file</h2>
+  <p class="sub" style="margin-bottom:14px">
+    Required columns: <code>review_id</code>, <code>review_date</code>, <code>rating</code>, <code>review_text</code>
+    <span class="muted">(<code>platform</code>, <code>title</code>, <code>thumbs_up</code>, <code>source_url</code> optional)</span>
+  </p>
+
+  <form id="upload-form" method="post" action="/upload" enctype="multipart/form-data">
+    <div id="dropzone" class="dropzone">
+      <input id="csv-file" type="file" name="file" accept=".csv,text/csv">
+      <div id="file-preview" class="small muted" style="margin-top:10px">Choose a <code>.csv</code> file to validate its header before uploading.</div>
+    </div>
+
+    <div class="row">
+      <button id="upload-submit" type="submit" class="approve" disabled>Upload &amp; analyze</button>
+    </div>
+  </form>
+
+  <form method="post" action="/reload-sample" style="margin-top:12px">
+    <input type="hidden" name="next" value="/intelligence">
+    <button type="submit" class="note">Use sample run</button>
+    <span class="small muted" style="margin-left:8px">Loads the bundled 12-week Groww dataset (<code>{{ stats.recent_count|default(10825) }}</code> reviews / <code>{{ stats.sampled_count|default(800) }}</code> sampled).</span>
+  </form>
+</div>
+
+<script>
+(function () {
+  const input = document.getElementById('csv-file');
+  const btn = document.getElementById('upload-submit');
+  const preview = document.getElementById('file-preview');
+  const dropzone = document.getElementById('dropzone');
+  const requiredCols = ['review_id', 'review_date', 'rating', 'review_text'];
+
+  function inspectFile(file) {
+    if (!file) {
+      btn.disabled = true;
+      preview.textContent = 'Choose a .csv file to validate its header before uploading.';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = function (ev) {
+      const firstLine = (String(ev.target.result || '').split(/\r?\n/)[0] || '');
+      const cols = firstLine.split(',').map(c => c.replace(/^"|"$/g, '').trim());
+      const missing = requiredCols.filter(c => !cols.includes(c));
+      if (missing.length) {
+        btn.disabled = true;
+        preview.innerHTML = '<span style="color:var(--red)">Missing required column(s): ' + missing.join(', ') + '</span>';
+      } else {
+        btn.disabled = false;
+        preview.innerHTML = '<span style="color:var(--green-dark)">Schema check passed for <strong>' + file.name + '</strong> (' + Math.round(file.size / 1024) + ' KB). Ready to upload &amp; analyze.</span>';
+      }
+    };
+    reader.readAsText(file.slice(0, 8192));
+  }
+
+  input.addEventListener('change', () => inspectFile(input.files[0]));
+  dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+  dropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('dragover');
+    if (e.dataTransfer.files.length) {
+      input.files = e.dataTransfer.files;
+      inspectFile(input.files[0]);
+    }
+  });
+})();
+</script>
+{% endblock %}
