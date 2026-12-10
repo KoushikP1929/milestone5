@@ -43,7 +43,7 @@ from src.state import (
 TEMPLATES_DIR = PROJECT_ROOT / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
-app = FastAPI(title="Groww Product Intelligence", version="2.0.0")
+app = FastAPI(title="Groww Feedback-to-Action", version="2.0.0")
 _CACHE: dict[str, Any] = {}
 
 SAFE_REDIRECTS = frozenset({"/", "/upload", "/intelligence", "/pulse", "/fee-explainer", "/approval"})
