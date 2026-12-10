@@ -21,8 +21,6 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Any, Iterable
 
-from google_play_scraper import Sort, reviews as play_reviews
-
 from .paths import DATA_DIR, INGEST_STATS, RAW_DIR, REVIEWS_CSV, REVIEWS_FULL_CSV, ensure_dirs
 
 APP_ID = "com.nextbillion.groww"
@@ -100,6 +98,8 @@ def _row(
 
 
 def fetch_play_store(weeks: int, max_fetch: int, batch_size: int = 200) -> list[dict[str, Any]]:
+    from google_play_scraper import Sort, reviews as play_reviews
+
     cutoff = datetime.now(timezone.utc) - timedelta(weeks=weeks)
     collected_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     rows: list[dict[str, Any]] = []
